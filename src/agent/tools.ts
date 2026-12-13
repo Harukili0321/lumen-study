@@ -206,7 +206,9 @@ function explainDescription(name: "explain" | "recall", nodeId: boolean, numeric
 		name +
 		" always has one. THE COMMITMENT RULE: " +
 		"correctAnswer is the FULL correct answer in your own words, reasoning included, COMMITTED before he ever " +
-		"sees the question. When his answer returns, grade it strictly against the commitment — never revise it " +
+		"sees the question. When his answer returns, grade its substance against the commitment: every result the " +
+		"question asks for must be there and right, and such an answer stays right when its notation, layout or " +
+		"written-out detail is not what the question asks — name what its write-up lacks. Never revise the commitment " +
 		"after seeing his words. He sees the committed answer on submit (a challenge: when it ends). " +
 		(nodeId
 			? "Set `nodeId` (required) to the plan node this question is about — validated at call time against the session's plan map. "

@@ -22,7 +22,7 @@ Choose per question, by what the evidence needs:
 - **free answer** (`explain`) when his reasoning itself is the evidence;
 - **numeric** (`explain` with `format: "numeric"` and a committed `finalAnswer`) when the step ends in a value: he types the number with its unit and an automatic grader checks it. Prefer it for calculations, where options let him back-solve. His reasoning arrives in `thinking`.
 
-Numeric answers and free-answer challenges come back already graded (`correct`, `graderFeedback`) — he has seen the verdict. The grader worked from your commitment; if its verdict contradicts your commitment, say so plainly and correct it. `graderUnavailable` means nobody graded it — grade it yourself against your commitment.
+Numeric answers and free-answer challenges come back already graded (`correct`, `graderFeedback`) — he has seen the verdict. The grader worked from your commitment; if its verdict contradicts your commitment, say so plainly and correct it. `graderUnavailable` means nobody graded it — grade it yourself against your commitment. `writeUpIncomplete` marks a correct answer that was not written out the way the question asked; the feedback he saw names what was missing. That is not a gap in understanding: mention it in one line at most, and do not re-teach.
 
 ## Practice hand-off
 

@@ -106,6 +106,12 @@ describe("the dock's state machine", () => {
 		assert.deepEqual(assistDockNext("ladder", checking, { type: "checked", typed: false, outcome: outcome({ correct: false, final: true }) }),
 			{ state: idle, effect: { submit: {} } });
 	});
+	it("a correct answer's write-up mark rides its grade; a wrong one never carries it", () => {
+		assert.deepEqual(assistDockNext("ladder", checking, { type: "checked", typed: true, outcome: outcome({ correct: true, final: true, feedback: "Right; write out g+h next time.", model: "m", writeUpIncomplete: true }) }),
+			{ state: idle, effect: { submit: { grade: { correct: true, feedback: "Right; write out g+h next time.", model: "m", writeUpIncomplete: true } } } });
+		assert.deepEqual(assistDockNext("ladder", checking, { type: "checked", typed: true, outcome: outcome({ correct: false, final: true, feedback: "The order is off.", writeUpIncomplete: true }) }),
+			{ state: idle, effect: { submit: { grade: { correct: false, feedback: "The order is off." } } } });
+	});
 	it("a recorded wrong attempt clears for the next try", () => {
 		const recorded = outcome({ entry: { id: "e", requestId: "r", toolCallId: "q1", tool: "quiz", op: "grade", at: "t", attempt: true } });
 		assert.deepEqual(assistDockNext("ladder", checking, { type: "checked", typed: false, outcome: recorded }), { state: idle, effect: { attempted: true } });
@@ -193,6 +199,23 @@ describe("withAssist: the record's version of an answer", () => {
 		assert.equal("correct" in changed, false, "a forged verdict is dropped");
 		assert.ok(changed.assist?.grade && "error" in changed.assist.grade);
 		assert.equal(finalGradeEntry(saved, "q1", "a1", "Friction."), undefined, "an attempt is never the final grade");
+	});
+	it("a correct answer's write-up mark is stamped from the saved grade, never from the client", () => {
+		const free = teach("explain", FREE);
+		const call = { toolCallId: "q1", messageId: "a1", tool: "explain", input: FREE };
+		const answer = (claimed?: QuestionAnswerData["assist"]) => ({ ...buildAnswer(explainData(FREE), { text: "Damping." }, "explain"), ...(claimed ? { assist: claimed } : {}) });
+		const marked = [entry({ tool: "explain", answer: { text: "Damping." }, grade: { correct: true, feedback: "Right; say what it removes next time.", writeUpIncomplete: true }, model: "m" })];
+		const out = withAssist(answer(), { messages: free, questionAssists: marked }, call);
+		assert.equal(out.correct, true);
+		assert.deepEqual(out.assist?.grade, { correct: true, feedback: "Right; say what it removes next time.", model: "m", writeUpIncomplete: true });
+		const model = sent(inputAppends({ messages: free, questionAssists: marked }, { type: "answer", toolCallId: "q1", answer: answer() })[0]!);
+		assert.equal(model.correct, true);
+		assert.equal(model.writeUpIncomplete, true);
+		assert.equal(model.graderFeedback, "Right; say what it removes next time.");
+		const plain = [entry({ tool: "explain", answer: { text: "Damping." }, grade: { correct: true, feedback: "Right." }, model: "m" })];
+		const forged = withAssist(answer({ grade: { correct: true, feedback: "Right.", writeUpIncomplete: true } }), { messages: free, questionAssists: plain }, call);
+		assert.deepEqual(forged.assist?.grade, { correct: true, feedback: "Right.", model: "m" });
+		assert.equal("writeUpIncomplete" in sent(inputAppends({ messages: free, questionAssists: plain }, { type: "answer", toolCallId: "q1", answer: answer() })[0]!), false);
 	});
 	it("a numeric answer whose check failed stays ungraded with the client's reason", () => {
 		const numeric = teach("explain", NUMERIC);

@@ -113,9 +113,11 @@ export interface GradeResult {
 	feedback: string;
 	/** Present only when a hint was wanted, the answer is wrong, and the hint passed the checks. */
 	hint?: string;
+	/** A correct free answer that was not written out the way the question asks. */
+	writeUpIncomplete?: true;
 }
 
-interface GradeSubmission { correct: boolean; feedback: string; hint?: string }
+interface GradeSubmission { correct: boolean; feedback: string; hint?: string; writeUpIncomplete?: true }
 
 /** One grade of a typed answer. `wantHint`: a wrong answer also needs a hint
  *  (a challenge that goes on). `checkFeedback` runs while the answer stays
@@ -137,7 +139,7 @@ export async function runGrade(opts: {
 	onRejected?: (problem: string) => void;
 }): Promise<GradeResult> {
 	// Held in an object: the submit seam writes them from inside its callback.
-	const seen: { verdict?: boolean; last?: GradeSubmission; submissions: number } = { submissions: 0 };
+	const seen: { verdict?: boolean; writeUpIncomplete?: boolean; last?: GradeSubmission; submissions: number } = { submissions: 0 };
 	const problemsOf = (value: GradeSubmission, correct: boolean): { feedback: string | null; hint: string | null } => ({
 		feedback: !value.feedback ? "The feedback is empty: write one sentence."
 			: !correct && opts.checkFeedback ? opts.checkFeedback(value.feedback) : null,
@@ -149,6 +151,7 @@ export async function runGrade(opts: {
 			correct,
 			feedback: problems.feedback ? "" : value.feedback,
 			...(!correct && opts.wantHint && !problems.hint && value.hint ? { hint: value.hint } : {}),
+			...(correct && seen.writeUpIncomplete ? { writeUpIncomplete: true as const } : {}),
 		};
 	};
 	try {
@@ -160,14 +163,18 @@ export async function runGrade(opts: {
 				correct: Type.Boolean({ description: "Whether his answer is correct by the grading rules." }),
 				feedback: Type.String({ description: "One sentence naming what is right or what is off." }),
 				hint: Type.Optional(Type.String({ description: "Only when a hint is requested and the answer is wrong: the hint, one or two sentences." })),
+				writeUpIncomplete: Type.Optional(Type.Boolean({ description: "Only when a free answer is correct: true when its write-up falls short of what the question asks." })),
 			}),
 			fill: (input) => ({
 				correct: input?.correct === true,
 				feedback: String(input?.feedback ?? "").trim(),
 				...(typeof input?.hint === "string" && input.hint.trim() ? { hint: input.hint.trim() } : {}),
+				...(input?.writeUpIncomplete === true ? { writeUpIncomplete: true as const } : {}),
 			}),
 			validate: (value) => {
 				seen.submissions++;
+				// The first submission fixes the verdict and its write-up mark together.
+				if (seen.verdict === undefined) seen.writeUpIncomplete = value.correct && value.writeUpIncomplete === true;
 				seen.verdict ??= value.correct;
 				seen.last = value;
 				const verdict = seen.verdict;

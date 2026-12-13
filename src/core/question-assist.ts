@@ -42,7 +42,7 @@ import {
 import { parseQuestionInput } from "./tool-parts.ts";
 import { toolQuestionKind } from "./pending.ts";
 import { phaseAt3Lh } from "./phases.ts";
-import { applyAssist, assistMode, CHALLENGE_MAX_HINTS, normalizeTypedAnswer, type AssistMode, type ChallengeStep } from "./answer-assist.ts";
+import { applyAssist, assistMode, CHALLENGE_MAX_HINTS, normalizeTypedAnswer, savedGrade, type AssistMode, type ChallengeStep } from "./answer-assist.ts";
 
 export type QuestionAsideInput = Extract<ChatInput, { type: "question-aside" }>;
 
@@ -178,7 +178,7 @@ export function withAssist(
 		const saved = finalGradeEntry(record.questionAssists, call.toolCallId, call.messageId, stamped.text);
 		const claimedError = claimed?.grade && "error" in claimed.grade && typeof claimed.grade.error === "string" ? claimed.grade.error.slice(0, 200) : undefined;
 		assist.grade = saved?.grade
-			? { correct: saved.grade.correct, feedback: saved.grade.feedback, ...(saved.model ? { model: saved.model } : {}) }
+			? savedGrade(saved.grade, saved.model)
 			: { error: claimedError || NO_SAVED_GRADE };
 	}
 	return applyAssist(stamped, assist);

@@ -90,6 +90,17 @@ describe("the answered card in Chinese", () => {
 		assert.match(html, /答案：/);
 		assert.equal(/correct|Attempt|The answer/.test(parseHTML(`<main>${html}</main>`).document.querySelector("main")!.textContent ?? ""), false, "no English words left in the text");
 	});
+	it("a correct challenge answer that was not written out as asked", () => {
+		const grade = { correct: true, feedback: "Right.", writeUpIncomplete: true as const };
+		const plain = zh(<AnsweredCard answer={applyAssist(buildAnswer(explainData(CHALLENGE), { text: "It loses energy every swing." }, "explain"), { grade })} input={CHALLENGE} toolCallId="q1" />);
+		assert.match(plain, /正确 · 书写待完善/);
+		const hinted = zh(<AnsweredCard answer={applyAssist(buildAnswer(explainData(CHALLENGE), { text: "It loses energy every swing." }, "explain"), {
+			attempts: [{ answer: { text: "Friction." }, feedback: "Name what friction does.", hint: "Where does the energy go?", at: "t" }],
+			grade,
+		})} input={CHALLENGE} toolCallId="q1" />);
+		assert.match(hinted, /正确 · 用了 1 个提示 · 书写待完善/);
+		assert.equal(/write-up/.test(hinted), false);
+	});
 	it("a skipped question in a set", () => {
 		const answer = dismissedAnswer("explain", CHALLENGE.question);
 		const html = zh(<AnsweredCard answer={answer} input={CHALLENGE} toolCallId="q1" setPosition={{ index: 2, total: 3 }} />);

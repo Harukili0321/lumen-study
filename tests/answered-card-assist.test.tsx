@@ -79,6 +79,23 @@ describe("a free response", () => {
 		assert.match(html, /Name what friction does\./);
 		assert.match(html, /Where does the energy go\?/);
 	});
+	it("a correct challenge answer that was not written out as asked says so on its badge, after the hints", () => {
+		const input = { ...FREE, type: "challenge" };
+		const grade = { correct: true, feedback: "Right; next time write each step as g+h=f.", writeUpIncomplete: true as const };
+		const first = card(applyAssist(buildAnswer(explainData(input), { text: "It loses energy every swing." }, "explain"), { grade }), input);
+		assert.match(first, /correct · write-up incomplete/);
+		assert.match(first, /data-verdict="correct"/);
+		assert.match(first, /data-mark="check"/);
+		assert.match(first, /data-testid="grader-feedback"[^>]*><div[^>]*><p>Right; next time write each step as g\+h=f\.<\/p>/);
+		const hinted = card(applyAssist(buildAnswer(explainData(input), { text: "It loses energy every swing." }, "explain"), {
+			attempts: [{ answer: { text: "Friction." }, feedback: "Name what friction does.", hint: "Where does the energy go?", at: "t" }],
+			grade,
+		}), input);
+		assert.match(hinted, /correct · 1 hint · write-up incomplete/);
+		const wrong = card(applyAssist(buildAnswer(explainData(input), { text: "Friction." }, "explain"), { grade: { correct: false, feedback: "Name what friction does." } }), input);
+		assert.equal(badge(wrong), "incorrect");
+		assert.equal(wrong.includes("write-up incomplete"), false);
+	});
 });
 
 describe("a multiple-choice challenge", () => {

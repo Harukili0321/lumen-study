@@ -330,8 +330,10 @@ export const explainInputBase = Type.Object({
 	correctAnswer: Type.String({
 		description:
 			"REQUIRED. The full correct answer in your own words, reasoning included — COMMITTED before the learner " +
-			"ever sees the question. The commitment is immutable: when his answer returns, grade it strictly against this " +
+			"ever sees the question. The commitment is immutable: when his answer returns, grade its substance against this " +
 			"text — never revise the commitment after seeing his words, and never mark a wrong answer right to be kind. " +
+			"An answer right in substance stays right when its notation, layout or written-out detail is not what the " +
+			"question asks: name what its write-up lacks. " +
 			"It is shown to him on submit; your next reply grades the nuance of what he wrote.",
 	}),
 	details: Type.Optional(
@@ -1116,6 +1118,7 @@ export function compactAnswerForModel(ad: QuestionAnswerData): Record<string, un
 	const grade = ad.assist?.grade;
 	if (grade && "error" in grade) out.graderUnavailable = true;
 	else if (grade?.feedback) out.graderFeedback = grade.feedback;
+	if (grade && !("error" in grade) && grade.correct && grade.writeUpIncomplete === true) out.writeUpIncomplete = true;
 	if (earlierAttempts) out.earlierAttempts = earlierAttempts;
 	if (ad.assist?.gaveUp) out.gaveUp = true;
 	if (typeof ad.language === "string" && ad.language) out.languagePicked = ad.language;

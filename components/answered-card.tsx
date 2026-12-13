@@ -339,7 +339,14 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 					(answer.dontKnow ? (
 						<StatusBadge text={t.verdict["didn't know"]} />
 					) : answer.correct ? (
-						<StatusBadge text={answer.questionType === "challenge" && hintCount > 0 ? t.correctWithHints(hintCount) : t.verdict.correct} color="var(--lh-success)" {...pop} />
+						<StatusBadge
+							text={[
+								answer.questionType === "challenge" && hintCount > 0 ? t.correctWithHints(hintCount) : t.verdict.correct,
+								...(graded?.writeUpIncomplete ? [t.writeUpIncomplete] : []),
+							].join(t.badgeSeparator)}
+							color="var(--lh-success)"
+							{...pop}
+						/>
 					) : (
 						<StatusBadge text={t.verdict.incorrect} color="var(--lh-error)" {...pop} />
 					))}
