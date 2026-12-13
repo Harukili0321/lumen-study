@@ -14,6 +14,7 @@ import {
 	quizInputProblems,
 } from "../core/question-core.ts";
 import { thinkingTemplateProblems } from "../core/thinking-template.ts";
+import { answerColumnsProblems } from "../core/answer-table.ts";
 import { bareMathProblems } from "../core/bare-math.ts";
 import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
 import type { JobRecord } from "../core/contracts.ts";
@@ -256,7 +257,7 @@ export function teachExplainToolFor(
 		prepareArguments: prepareQuestionArguments,
 		executionMode: "sequential",
 		execute: async (_toolCallId, input) => {
-			const problems = [...explainInputProblems(input), ...thinkingTemplateProblems(input), ...questionMathProblems(input)];
+			const problems = [...explainInputProblems(input), ...thinkingTemplateProblems(input), ...answerColumnsProblems(input), ...questionMathProblems(input)];
 			const nodeIdProblemText = nodeIdProblem(ctx, input.nodeId);
 			if (nodeIdProblemText) problems.push(nodeIdProblemText);
 			if (problems.length > 0) return invalidInputResult("explain", problems);

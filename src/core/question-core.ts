@@ -40,6 +40,21 @@ const thinkingTemplateField = {
 	),
 };
 
+/** The answer table (owner, 2026-12-13): column headings for a free answer
+ *  written row by row (answer-table.ts). The teacher's `explain` only;
+ *  mechanics only — when to use it lives in the prompt. */
+const answerColumnsField = {
+	answerColumns: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Optional. For a free-text answer he writes row by row in fixed columns (a trace, a step table): the 2–6 column " +
+				"headings, short, in order. His answer field becomes a table with these headings; he adds the rows himself, as many as " +
+				"he needs, and you receive it as a Markdown table. Headings only — never the rows. Not with thinkingTemplate, and not " +
+				'with format "numeric".',
+		}),
+	),
+};
+
 // ─── shared types ───────────────────────────────────────────────────────────
 
 export interface QuizOption {
@@ -343,8 +358,15 @@ export const explainInputBase = Type.Object({
 	...questionAttachmentFields,
 });
 
-/** The TEACH-side explain object: base + the plan-position field (same
- *  semantics as the quiz's nodeId — the seam recognizes BOTH tools). */
+/** The base's own fields without the attachment pair: the teach objects
+ *  put `answerColumns` between the two (beside thinkingTemplate). */
+const explainTextFields = {
+	question: explainInputBase.properties.question,
+	correctAnswer: explainInputBase.properties.correctAnswer,
+	details: explainInputBase.properties.details,
+	thinkingTemplate: explainInputBase.properties.thinkingTemplate,
+};
+
 /** The TEACH-side explain object: base + the teaching-cycle role field
  *  and the plan-position field (same semantics as the quiz's — the seam
  *  recognizes BOTH tools). The required pair leads the property order,
@@ -360,7 +382,9 @@ export const explainInputObject = Type.Object({
 			"one node for as many turns as the understanding needs — one reasoning step at a time, never rush forward. " +
 			"For off-map checks use ask_user_question.",
 	}),
-	...explainInputBase.properties,
+	...explainTextFields,
+	...answerColumnsField,
+	...questionAttachmentFields,
 });
 
 /** The DISPLAY parse for persisted explain calls (tool-parts.ts): the
@@ -370,6 +394,7 @@ export const explainInputObject = Type.Object({
  *  The PROBE recall parses against the bare base. */
 export const explainDisplayInputSchema = Type.Object({
 	...explainInputBase.properties,
+	answerColumns: Type.Optional(Type.Array(Type.String())),
 	type: Type.Optional(Type.String()),
 	format: Type.Optional(Type.String()),
 	finalAnswer: Type.Optional(Type.String()),
@@ -387,7 +412,9 @@ export const explainMixedInputObject = Type.Object({
 			'Optional. "numeric" when the answer is one value (a number, with its unit if it has one): one-line answer ' +
 			"field, graded automatically against finalAnswer. Omit for a free-text answer.",
 	})),
-	...explainInputBase.properties,
+	...explainTextFields,
+	...answerColumnsField,
+	...questionAttachmentFields,
 	finalAnswer: Type.Optional(Type.String({
 		description:
 			'REQUIRED when format is "numeric": the final value exactly as a correct answer reads, unit included ' +

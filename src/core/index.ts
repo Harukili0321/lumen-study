@@ -54,6 +54,7 @@ export * from "./batch.ts";
 export * from "./prompt-segments.ts";
 export * from "./math-delims.ts";
 export * from "./thinking-template.ts";
+export * from "./answer-table.ts";
 export { readContentSpans, type ContentSpan } from "./content-reader.ts";
 // Wave B (owner-approved 2026-09-26): the native record (LhMessage), the
 // and the input-events contract — all

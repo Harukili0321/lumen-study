@@ -3,14 +3,15 @@
 import type { ReactNode } from "react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { MathPathText } from "@/components/math-field";
+import { SubmittedAnswerTable } from "@/components/answer-table";
 import type { ChallengeAttempt, QuestionAssistAnswer } from "@/src/core";
 import { SOURCE_ATTRIBUTE } from "@/components/selection-text";
 import { useQuestionDockStrings } from "@/components/i18n/question-dock";
 
 /** One earlier answer, as short as it can be said: the option letters he
  *  saw (labels when the options carry no letters), "I don't know", or his
- *  typed words. */
-function AttemptAnswer({ answer, letterOf }: { answer: QuestionAssistAnswer; letterOf?: (index: number) => string | undefined }) {
+ *  typed words (a table answer as its table, on a line of its own). */
+function AttemptAnswer({ answer, letterOf, answerColumns }: { answer: QuestionAssistAnswer; letterOf?: (index: number) => string | undefined; answerColumns?: readonly string[] }) {
 	const t = useQuestionDockStrings();
 	if (answer.dontKnow) return <span>{t.attempts.dontKnow}</span>;
 	if (answer.answers?.length) {
@@ -24,7 +25,9 @@ function AttemptAnswer({ answer, letterOf }: { answer: QuestionAssistAnswer; let
 			</span>
 		);
 	}
-	return <span>“<MathPathText text={answer.text ?? ""} />”</span>;
+	const typed = <span>“<MathPathText text={answer.text ?? ""} />”</span>;
+	if (!answerColumns?.length) return typed;
+	return <SubmittedAnswerTable columns={answerColumns} text={answer.text ?? ""} fallback={typed} className="order-last mt-1.5 basis-full rounded-md border border-border/70" />;
 }
 
 /** The grader's sentence on a typed answer: markdown and math like a hint,
@@ -43,10 +46,12 @@ export function GraderFeedback({ children }: { children: string }) {
  * both render it, full width and outside the adaptive layout's measured
  * parts. Renders nothing when there is nothing to show.
  */
-export function AnswerAssistStrip({ attempts, letterOf, children, className, sourceMessageId }: {
+export function AnswerAssistStrip({ attempts, letterOf, answerColumns, children, className, sourceMessageId }: {
 	attempts: readonly ChallengeAttempt[];
 	/** The displayed letter of a one-based option position (none for unlettered options). */
 	letterOf?: (index: number) => string | undefined;
+	/** The question's answer table headings, when its answers are tables. */
+	answerColumns?: readonly string[];
 	/** A row under the attempts (the dock's checking or failure notice). */
 	children?: ReactNode;
 	className?: string;
@@ -66,7 +71,7 @@ export function AnswerAssistStrip({ attempts, letterOf, children, className, sou
 							<div className="flex flex-wrap items-baseline gap-x-1.5 text-[14.5px]">
 								<span className="text-[12.5px] font-semibold uppercase tracking-wide text-foreground/72">{t.attempts.attempt(i + 1)}</span>
 								<span className="text-foreground/50">·</span>
-								<AttemptAnswer answer={attempt.answer} letterOf={letterOf} />
+								<AttemptAnswer answer={attempt.answer} letterOf={letterOf} answerColumns={answerColumns} />
 								<span className="text-[13px] font-medium text-error">{t.attempts.notCorrect}</span>
 							</div>
 							{attempt.feedback && <div data-testid="challenge-attempt-feedback" className="mt-1 text-[14px] leading-relaxed text-foreground/85" {...source}><GraderFeedback>{attempt.feedback}</GraderFeedback></div>}

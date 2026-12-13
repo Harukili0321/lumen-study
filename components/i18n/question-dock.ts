@@ -33,6 +33,8 @@ const en = {
 	hintSubmitNewline: "↵ submits · ⇧↵ newline",
 	hintSubmitNewlineFormula: (chord: string) => `↵ submits · ⇧↵ newline · ${chord} formula`,
 	hintTemplate: "↵ submits · ⇥ next blank",
+	/** Under the answer table: the formula chord, then the submit chord. */
+	hintTable: (formula: string, submit: string) => `↵ next row · ⇥ next cell · ${submit} submits · ${formula} formula`,
 	/** Enter pressed before the card has an answer (#3). */
 	nudgePick: "Pick an answer first — or “I don't know”.",
 	nudgePickOption: "Pick an option first.",
@@ -141,6 +143,8 @@ const en = {
 		hint: "↵ insert · esc cancel",
 	},
 	blank: (n: number) => `Blank ${n}`,
+	/** One cell of the answer table, spoken: its row and its column's heading. */
+	tableCell: (row: number, column: string) => `Row ${row}, ${column}`,
 
 	// The plugin docks.
 	plugin: {
@@ -179,6 +183,7 @@ const zh: QuestionDockStrings = {
 	hintSubmitNewline: "↵ 提交 · ⇧↵ 换行",
 	hintSubmitNewlineFormula: (chord) => `↵ 提交 · ⇧↵ 换行 · ${chord} 公式`,
 	hintTemplate: "↵ 提交 · ⇥ 下一空",
+	hintTable: (formula, submit) => `↵ 下一行 · ⇥ 下一格 · ${submit} 提交 · ${formula} 公式`,
 	nudgePick: "先选一个答案，或选「我不知道」。",
 	nudgePickOption: "先选一个选项。",
 	nudgeType: "先写下你的答案。",
@@ -270,6 +275,7 @@ const zh: QuestionDockStrings = {
 		hint: "↵ 插入 · esc 取消",
 	},
 	blank: (n) => `第 ${n} 空`,
+	tableCell: (row, column) => `第 ${row} 行，${column}`,
 
 	plugin: {
 		preparingProblem: "正在准备题目…",

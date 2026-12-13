@@ -10,13 +10,14 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmittedImages } from "./submitted-images";
 import { ThinkingBlock } from "@/components/thinking-block";
 import { FilledTemplate } from "@/components/template-fill";
+import { SubmittedAnswerTable } from "@/components/answer-table";
 import { useDisclosure } from "@/components/disclosure-store";
 import { PathText } from "@/components/file-path-chip";
 import { MathPathText } from "@/components/math-field";
 import { cn } from "@/lib/utils";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import type { QuestionAnswerData, QuestionHintSnapshot } from "@/src/core";
-import { answeredOptionLetters, answerForPresentation, parseAskInput, parseExplainInput, parseQuizInput, unansweredOptions } from "@/src/core";
+import { answerColumnsOf, answeredOptionLetters, answerForPresentation, parseAskInput, parseExplainInput, parseQuizInput, unansweredOptions } from "@/src/core";
 import { AnswerAssistStrip, GraderFeedback } from "@/components/answer-assist-strip";
 import { useAppearance } from "@/components/settings/appearance";
 import { questionCardLabel, questionCardStandIn } from "@/components/question-dock";
@@ -135,7 +136,11 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 	// The question's fill-in form: its submitted text shows as the filled form.
 	const rawTemplate = (input as { thinkingTemplate?: unknown } | undefined)?.thinkingTemplate;
 	const template = typeof rawTemplate === "string" && rawTemplate.trim() ? rawTemplate : undefined;
-	const typedAnswer = (text: string) => template ? <FilledTemplate template={template} text={text} fallback={<>“<MathPathText text={text} />”</>} /> : <>“<MathPathText text={text} />”</>;
+	// The question's answer table: its submitted text shows as the table.
+	const answerColumns = answerColumnsOf(savedAnswer.tool, parseExplainInput(input));
+	const typedAnswer = (text: string) => template ? <FilledTemplate template={template} text={text} fallback={<>“<MathPathText text={text} />”</>} />
+		: answerColumns.length > 0 ? <SubmittedAnswerTable columns={answerColumns} text={text} fallback={<>“<MathPathText text={text} />”</>} className="rounded-md border border-border/70 font-normal" />
+			: <>“<MathPathText text={text} />”</>;
 	const source = sourceMark(sourceMessageId);
 	const optionLetters = answeredOptionLetters(savedAnswer, input);
 	const [whyOpen, setWhyOpen] = useDisclosure("why"); // the tucked explanation (predictions, owner 2026-10-03)
@@ -198,7 +203,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 	// The question helper's part: a challenge's attempts, its give-up, a grade.
 	const assist = savedAnswer.assist;
 	const attemptsStrip = assist?.attempts?.length
-		? <AnswerAssistStrip attempts={assist.attempts} letterOf={(index) => optionLetters.get(index)} className="mt-3.5 border-t border-border/70 pt-3 text-[14.5px]" sourceMessageId={sourceMessageId} />
+		? <AnswerAssistStrip attempts={assist.attempts} letterOf={(index) => optionLetters.get(index)} answerColumns={answerColumns} className="mt-3.5 border-t border-border/70 pt-3 text-[14.5px]" sourceMessageId={sourceMessageId} />
 		: null;
 	const layout = useQuestionLayout({
 		cacheId: `answered|${toolCallId ?? ""}`,

@@ -672,8 +672,10 @@ describe("explainInputBase / explainInputProblems (the commitment contract)", ()
 		// the content fields — required fields generated FIRST get dropped
 		// least, and the order doubles as the authoring order (role, target,
 		// then the question). Mirrors the quiz reorder (see above).
+		// answerColumns (the teach explain's own, 2026-12-13) sits beside thinkingTemplate.
 		const keys = Object.keys(explainInputObject.properties);
-		assert.deepEqual(keys, ["type", "nodeId", ...Object.keys(explainInputBase.properties)]);
+		assert.deepEqual(keys, ["type", "nodeId", "question", "correctAnswer", "details", "thinkingTemplate", "answerColumns", "attachments", "attachmentSide"]);
+		assert.deepEqual(keys.filter((key) => key !== "answerColumns"), ["type", "nodeId", ...Object.keys(explainInputBase.properties)]);
 	});
 
 	it("an empty commitment is the one authoring problem", () => {
