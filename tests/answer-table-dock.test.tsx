@@ -15,6 +15,7 @@ import { QuestionDock } from "../components/question-dock.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import type { AnswerCheck, DockAnswerAssist } from "../components/use-answer-assist.ts";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { questionCardTabStops, useFieldCycle } from "../components/field-cycle.ts";
 import { appendToPrimaryInput } from "../components/dictation.tsx";
 import { installFakeMathlive, typeIntoMathField } from "./helpers/fake-mathlive.ts";
 import type { GradeAnswer, QuestionAnswerData, QuestionAssistEntry, QuestionFormDraft } from "../src/core/index.ts";
@@ -154,11 +155,50 @@ describe("a question with answerColumns", () => {
 		assert.equal((await key(cell(1, 0), { key: "Tab", shiftKey: true })).defaultPrevented, true);
 		assert.deepEqual(focusLog, [cell(1, 0), cell(0, 3)]);
 		assert.equal((await key(cell(0, 0), { key: "Tab", shiftKey: true })).defaultPrevented, true, "Shift+Tab stays in the table");
-		assert.equal((await key(cell(1, 3), { key: "Tab" })).defaultPrevented, false, "Tab past the last cell is left to the browser");
-		assert.equal(focusLog.length, 2);
+		await key(cell(1, 3), { key: "Tab" });
+		assert.equal(focusLog.length, 2, "Tab past the last cell moves to no cell");
 		await key(cell(0, 1), { key: "Enter", ctrlKey: true });
 		assert.equal(submitted.length, 1);
 		assert.equal(submitted[0]!.text, `${HEADER}\n|  | x |  |  |`);
+	});
+
+	it("the page's Tab reaches the cells: they are the card's Tab stops, and the last cell hands the Tab on", async () => {
+		fixture();
+		await render(<Dock input={CHECK} />);
+		await type(0, 0, "A");
+		const stops = questionCardTabStops();
+		const cells = all("[data-testid='answer-table'] [data-answer-cell]");
+		assert.equal(cells.length, 8, "two rows of four");
+		assert.deepEqual(stops, cells, "every cell, in reading order");
+
+		// The page's field cycle, as the chat wires it (Tab → lh:kbd-cycle-fields).
+		let active: Element | null = null;
+		Object.defineProperty(document, "activeElement", { configurable: true, get: () => active });
+		const host = document.body.appendChild(document.createElement("div"));
+		const next = host.appendChild(document.createElement("div"));
+		function Cycle() { useFieldCycle(() => [...questionCardTabStops(), next]); return null; }
+		const cycleRoot = createRoot(host.appendChild(document.createElement("div")));
+		await act(async () => cycleRoot.render(<Cycle />));
+		const cycle = async () => { focusLog = []; await act(async () => { window.dispatchEvent(new window.CustomEvent("lh:kbd-cycle-fields")); }); return focusLog.at(-1); };
+		try {
+			assert.equal(await cycle(), cell(0, 0), "Tab from outside the card lands in the table's first cell");
+			active = cell(1, 3);
+			assert.equal(await cycle(), next, "from the last cell, the page's next field");
+			active = next;
+			assert.equal(await cycle(), cell(0, 0), "and round again");
+		} finally { await act(async () => cycleRoot.unmount()); }
+
+		// Which Tabs the table keeps to itself: all but the one past its last cell.
+		let passed = 0;
+		const count = (event: Event) => { if ((event as KeyboardEvent).key === "Tab") passed++; };
+		document.addEventListener("keydown", count);
+		try {
+			await key(cell(0, 0), { key: "Tab" });
+			await key(cell(0, 0), { key: "Tab", shiftKey: true });
+			assert.equal(passed, 0, "inside the table the Tab is the table's");
+			await key(cell(1, 3), { key: "Tab" });
+			assert.equal(passed, 1, "past the last cell it goes on to the page");
+		} finally { document.removeEventListener("keydown", count); }
 	});
 
 	it("dictation goes into the first empty cell, or the focused one", async () => {

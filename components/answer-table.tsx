@@ -136,11 +136,13 @@ export const AnswerTable = forwardRef<AnswerTableHandle, {
 													return;
 												}
 												// Tab / Shift+Tab: the next / previous cell. Tab past the
-												// last cell moves on as usual; Shift+Tab in the first stays
-												// (the app's global Shift+Tab must not fire from a cell).
+												// last cell is not the table's: it goes on to the page's
+												// next field. Shift+Tab in the first cell stays (the app's
+												// global Shift+Tab must not fire from a cell).
 												if (event.key === "Tab" && !event.altKey && !event.metaKey && !event.ctrlKey) {
+													if (!move(stepped(cell, event.shiftKey ? -1 : 1)) && !event.shiftKey) return;
+													event.preventDefault();
 													event.stopPropagation();
-													if (move(stepped(cell, event.shiftKey ? -1 : 1)) || event.shiftKey) event.preventDefault();
 													return;
 												}
 												if (event.key !== "Enter") return;

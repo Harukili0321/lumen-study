@@ -4,6 +4,12 @@ import { useEffect } from "react";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
+/** The open question card's Tab stops in the order they show: its text
+ * fields and, when the answer is a table, every cell of it. */
+export function questionCardTabStops(root: ParentNode = document): HTMLElement[] {
+	return Array.from(root.querySelectorAll<HTMLElement>('[data-testid="question-dock"] [data-file-path-input], [data-testid="question-dock"] [data-answer-cell]'));
+}
+
 /**
  * TAB CYCLES THE ACTIVE SURFACE'S TEXT FIELDS (owner, keyboard round
  * 2026-10-06): forward-only, wrapping; Tab from outside the chain

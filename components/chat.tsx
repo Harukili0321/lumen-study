@@ -66,7 +66,7 @@ import { activeAutoMode, effectiveKindOf, effectiveKindOfMode } from "@/src/core
 import { pacingApplies, type ChatPacing } from "@/src/core";
 import { mockQuizApplies, mockQuizFor, type MockQuizAnswerMeta } from "@/src/core";
 import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
-import { useFieldCycle } from "@/components/field-cycle";
+import { questionCardTabStops, useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { JobsContext } from "@/components/jobs-context";
@@ -1350,15 +1350,18 @@ export function Chat({
 			...pick('[data-testid="composer"] [data-file-path-input]'),
 		];
 	}, []);
-	// Tab also reaches the question's ask box (after the card's own field),
-	// but the box is not a Cite target: citeInput reads cycleChatFields.
+	// Tab also reaches the question's ask box (after the card's own field)
+	// and the cells of its answer table (in their place among the card's
+	// fields), but neither is a Cite target: citeInput reads cycleChatFields.
 	const cycleTabFields = useCallback((): readonly HTMLElement[] => {
 		const fields = cycleChatFields();
 		const box = Array.from(document.querySelectorAll<HTMLElement>("[data-testid='question-ask-box'] [data-file-path-input]"));
-		if (box.length === 0) return fields;
+		const card = questionCardTabStops();
+		const table = card.some((stop) => stop.hasAttribute("data-answer-cell"));
+		if (box.length === 0 && !table) return fields;
 		const dock = fields.filter((field) => !!field.closest("[data-testid='reading-thinking-field'], [data-testid='question-dock']"));
 		const rest = fields.filter((field) => !dock.includes(field));
-		return [...dock, ...box, ...rest];
+		return [...(table ? [...dock.filter((field) => !card.includes(field)), ...card] : dock), ...box, ...rest];
 	}, [cycleChatFields]);
 	useFieldCycle(cycleTabFields);
 	const recording = useDictation({
