@@ -46,6 +46,17 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 	return null;
 }
 
+/** The question text of a skipped or paused card: markdown and LaTeX like the
+ *  full card's, in the line's own size. Its last paragraph stays inline, so
+ *  the " — skipped" / " — paused" suffix follows the text. */
+function OneLineQuestion({ text, source }: { text: string; source: SourceMark }) {
+	return (
+		<span className="font-medium text-foreground" {...source}>
+			<ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:last-child]:inline [&>p:last-child]:m-0">{text}</ToolContentResponse>
+		</span>
+	);
+}
+
 /** "Hints used (n)": the hints he was given on this question, collapsed.
  *  Plain local state: not one of the Mod+T / Mod+Y / Appearance disclosures. */
 function HintsUsed({ hints, source }: { hints: QuestionHintSnapshot[]; source: SourceMark }) {
@@ -204,7 +215,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 		return (
 			<div className="lh-answered-card rounded-xl border p-4 text-[14.5px] text-foreground/80">
 				{setLabel && <div className="mb-1.5">{setLabel}</div>}
-				<span className="font-medium text-foreground" {...source}>{answer.questionText}</span>{t.skippedSuffix}
+				<OneLineQuestion text={answer.questionText} source={source} />{t.skippedSuffix}
 				{attemptsStrip}
 				{answer.hints?.length ? <HintsUsed hints={answer.hints} source={source} /> : null}
 			</div>
@@ -217,7 +228,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 		return (
 			<div className="lh-answered-card rounded-xl border p-4 text-[14.5px] text-foreground/80" data-testid="paused-card">
 				{setLabel && <div className="mb-1.5">{setLabel}</div>}
-				<span className="font-medium text-foreground" {...source}>{answer.questionText}</span>{t.pausedSuffix(answer.aside.role === "asked")}
+				<OneLineQuestion text={answer.questionText} source={source} />{t.pausedSuffix(answer.aside.role === "asked")}
 				{answer.hints?.length ? <HintsUsed hints={answer.hints} source={source} /> : null}
 			</div>
 		);

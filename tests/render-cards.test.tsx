@@ -450,6 +450,19 @@ describe("math rendering (streamdown + KaTeX)", () => {
 		);
 		assert.ok(answeredHtml.includes("katex"), "answered card: option/explanation math renders");
 	});
+
+	it("a paused or skipped card renders the math in its question text", () => {
+		const question = "An edge $A\\to B$ costs $1$, and $h(A)=4$. Which property holds?";
+		const paused = renderToStaticMarkup(<AnsweredCard answer={asideAnswer("quiz", "quiz", question, "asked")} toolCallId="p1" />);
+		assert.match(paused, /data-testid="paused-card"/);
+		assert.ok(paused.includes("katex"), "paused card: question math renders");
+		assert.ok(!paused.includes("$A"), "paused card: no raw $ source");
+		assert.match(paused, /paused: you asked the teacher/);
+		const skipped = renderToStaticMarkup(<AnsweredCard answer={dismissedAnswer("quiz", question)} />);
+		assert.ok(skipped.includes("katex"), "skipped card: question math renders");
+		assert.ok(!skipped.includes("$A"), "skipped card: no raw $ source");
+		assert.match(skipped, /— skipped/);
+	});
 });
 
 describe("teach-check reveal (W5 phase separation)", () => {
