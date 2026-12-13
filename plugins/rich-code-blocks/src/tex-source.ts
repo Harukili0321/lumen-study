@@ -10,6 +10,14 @@ const CIRCUITIKZ_FONTS = [
   "bipoles/ecapacitor/font=\\scriptsize",
 ].join(",");
 
+/** Any bold math (\boldsymbol, \boldmath) loads bold math italic and bold
+ * symbols at the 5 pt scriptscript size too, and the engine's metrics (and the
+ * bundled glyphs) stop at 6 pt: there is no cmmib5 or cmbsy5, so TeX stops with
+ * "Metric (TFM) file not found". These are the preloaded format's declarations
+ * with only the 5 pt entry changed: it loads the 6 pt design at 5 pt. */
+export const BOLD_MATH_FONTS = String.raw`\DeclareFontShape{OML}{cmm}{b}{it}{<5>cmmib6<6><7><8><9>gen*cmmib<10><10.95><12><14.4><17.28><20.74><24.88>cmmib10}{}`
+  + String.raw`\DeclareFontShape{OMS}{cmsy}{b}{n}{<5>cmbsy6<6><7><8><9>gen*cmbsy<10><10.95><12><14.4><17.28><20.74><24.88>cmbsy10}{}`;
+
 /** Compilation-only compatibility for the engine's fixed standalone format.
  * Keep line breaks intact so TeX's input line numbers still identify the saved
  * source. This scans literal preamble commands, not expanded TeX/macros. */
@@ -87,8 +95,8 @@ export function prepareTexSource(source: string): string {
   const edits = removals.map(({ start, end }) => ({ start, end, text: source.slice(start, end).replace(/[^\r\n]/g, " ") }));
   // Load AFTER authored package declarations, so e.g. amsmath[fleqn] or
   // mathtools keeps its options. Requiring an already loaded package with no
-  // options is harmless.
-  if (documentStart !== undefined) edits.push({ start: documentStart, end: documentStart, text: "\\usepackage{amsmath}" });
+  // options is harmless. The bold math sizes go in the same place.
+  if (documentStart !== undefined) edits.push({ start: documentStart, end: documentStart, text: "\\usepackage{amsmath}" + BOLD_MATH_FONTS });
   // Right after the declaration that loads circuitikz, so fonts the author
   // sets later in the preamble still win, and diagrams whose preamble later
   // stops the scan (\def, \let...) are covered too.
