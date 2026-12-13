@@ -382,9 +382,10 @@ C \arrow[r,"k"'] & D
 \end{document}`);
   assert.ok(authorFont.svg, JSON.stringify(authorFont));
   assert.ok((await symbolFonts('circuitikz-author-font')).includes('rich-code-blocks-font-cmr9 +'), 'The authored \\small applies.');
-  // A font the bundle lacks fails at once with TeX's own error, not at the deadline.
-  const missingFont = await render('missing-font', 'tikz', String.raw`\begin{document}\begin{tikzpicture}\node {\fontsize{10}{12}\selectfont\boldmath $x$};\end{tikzpicture}\end{document}`);
-  assert.match(missingFont.error, /TeX compilation failed: Font .*cmmib5 at 5\.0pt not loadable: Metric \(TFM\) file not found/);
+  // A font the bundle lacks (T1 text: it ships the OT1 Computer Modern text
+  // fonts, no EC fonts) fails at once with TeX's own error, not at the deadline.
+  const missingFont = await render('missing-font', 'tikz', String.raw`\begin{document}\begin{tikzpicture}\node {\fontencoding{T1}\selectfont x};\end{tikzpicture}\end{document}`);
+  assert.match(missingFont.error, /TeX compilation failed: Font .*ecrm1000 at 10\.0pt not loadable: Metric \(TFM\) file/);
   assert.ok(missingFont.ms < 5000, `A missing font fails fast (${Math.round(missingFont.ms)} ms), not at the 10 second deadline.`);
   // The engine has no CJK fonts: say so plainly, with the saved source line.
   const chineseSource = String.raw`\usepackage{circuitikz}
