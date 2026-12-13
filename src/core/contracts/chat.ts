@@ -234,10 +234,10 @@ export interface SideChatMessage {
 	imagesOmitted?: boolean;
 }
 
-/** Where a PDF pin sits, and what the side model is shown of it (owner,
- *  2026-12-11): a spot the learner clicked on one page of one of the
- *  session's PDFs (core/session-pdfs.ts). The two images are session
- *  snapshots, so the thread keeps them when the file moves. */
+/** Where a PDF pin sits, and what the side model is shown of it: a spot
+ *  the learner clicked on one page of one of the session's PDFs
+ *  (core/session-pdfs.ts). The two images are session snapshots, so the
+ *  thread keeps them when the file moves. */
 export interface SideChatPdfPin {
 	/** The PDF's path, exactly as the session refers to it. */
 	path: string;
