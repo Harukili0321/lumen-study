@@ -162,6 +162,32 @@ describe("a question with answerColumns", () => {
 		assert.equal(submitted[0]!.text, `${HEADER}\n|  | x |  |  |`);
 	});
 
+	it("a cell shows its formulas rendered once the caret has left it, and their source while the caret is in it", async () => {
+		fixture();
+		await render(<Dock input={CHECK} />);
+		const focus = (element: Element, type: "focusin" | "focusout") => act(async () => { element.dispatchEvent(new window.Event(type, { bubbles: true })); });
+		const shown = () => all("[data-testid='answer-cell-rendered']");
+		await focus(cell(0, 1), "focusin");
+		const FORMULA = String.raw`$\left(-\infty,+\infty\right)$`;
+		await type(0, 1, FORMULA);
+		await type(0, 0, "B");
+		assert.equal(shown().length, 0, "the cell being written in shows its source; plain text has nothing to render");
+		assert.doesNotMatch(cell(0, 1).className, /opacity-0/);
+		await focus(cell(0, 1), "focusout");
+		assert.equal(shown().length, 1);
+		assert.equal(shown()[0]!.parentElement, cell(0, 1).parentElement, "in the cell that holds the formula");
+		assert.ok(shown()[0]!.querySelector(".katex"), "the formula is rendered");
+		assert.equal(shown()[0]!.querySelector("annotation"), null, "as HTML only");
+		assert.doesNotMatch(shown()[0]!.textContent!, /\$|\\left|\\infty/, "not its source");
+		assert.match(cell(0, 1).className, /absolute inset-0.*opacity-0/, "the field stays over it, unseen, for a click or the Tab");
+		assert.equal(cell(0, 1).textContent, FORMULA, "and still holds the source");
+		await focus(cell(0, 1), "focusin");
+		assert.equal(shown().length, 0, "back in the cell: the source again");
+		assert.doesNotMatch(cell(0, 1).className, /opacity-0/);
+		await focus(cell(0, 1), "focusout");
+		await submitForm();
+	});
+
 	it("the page's Tab reaches the cells: they are the card's Tab stops, and the last cell hands the Tab on", async () => {
 		fixture();
 		await render(<Dock input={CHECK} />);

@@ -1,7 +1,7 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { readAnswerTable } from "@/src/core";
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { readAnswerTable, readContentSpans } from "@/src/core";
 import { PathInput } from "@/components/path-input";
 import { formulaChord, MathPathText } from "@/components/math-field";
 import { useQuestionDockStrings } from "@/components/i18n/question-dock";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
  * formula goes in as `$…$`), and always one empty row at the end to write
  * the next one in. The dock keeps the rows and turns them into the answer's
  * text (core answerTableText).
+ *
+ * A cell shows its formulas rendered once the caret has left it; with the
+ * caret in it, it shows what it holds, the `$…$` source, to edit.
  *
  * Keys in a cell: Enter goes to the same column of the next row, Tab and
  * Shift+Tab to the next and the previous cell, Ctrl/⌘+Enter submits,
@@ -35,6 +38,10 @@ const HEADING = "border-b border-border/70 px-2 py-1.5 text-left align-bottom te
 const ROW = "border-b border-border/50 last:border-b-0";
 const CELL = "p-0 align-top";
 const DIVIDER = "border-l border-border/50 first:border-l-0";
+/** A cell's text box: one line of text, wrapped inside its column (the row grows with it). */
+const CELL_TEXT = "lh-input min-h-8 whitespace-pre-wrap break-words px-2 py-1.5";
+/** Whether a cell's text has a formula to render. */
+const hasFormula = (value: string) => readContentSpans(value).some((span) => span.kind === "math");
 /** Narrower than this per column, the table scrolls sideways instead. */
 const COLUMN_MIN_REM = 6.5;
 
@@ -71,6 +78,8 @@ export const AnswerTable = forwardRef<AnswerTableHandle, {
 	const t = useQuestionDockStrings();
 	const cells = useRef(new Map<string, HTMLDivElement>());
 	const focused = useRef<AnswerTableCell | null>(null);
+	// The same cell as state: the cell with the caret shows its source.
+	const [editing, setEditing] = useState<string | null>(null);
 	const id = ({ row, column }: AnswerTableCell) => `${row}:${column}`;
 	useImperativeHandle(ref, () => ({
 		targetCell: () => {
@@ -111,8 +120,13 @@ export const AnswerTable = forwardRef<AnswerTableHandle, {
 						<tr key={r} className={ROW}>
 							{columns.map((column, c) => {
 								const cell = { row: r, column: c };
+								const value = row[c] ?? "";
+								// Out of the cell, its formulas show rendered: the field stays
+								// on top, unseen, so a click or the Tab still lands in it.
+								const rendered = editing !== id(cell) && hasFormula(value);
 								return (
-									<td key={c} className={cn(CELL, DIVIDER, "transition-colors focus-within:bg-primary/[0.06]")}>
+									<td key={c} className={cn(CELL, DIVIDER, "relative transition-colors focus-within:bg-primary/[0.06]")}>
+										{rendered && <div aria-hidden data-testid="answer-cell-rendered" className={CELL_TEXT}><MathPathText text={value} /></div>}
 										<PathInput
 											ref={(element) => {
 												if (element) cells.current.set(id(cell), element);
@@ -123,10 +137,13 @@ export const AnswerTable = forwardRef<AnswerTableHandle, {
 											readOnly={readOnly}
 											data-answer-cell={id(cell)}
 											aria-label={t.tableCell(r + 1, column)}
-											value={row[c] ?? ""}
-											onValueChange={(value) => onChange(cell, value)}
-											onFocus={() => { focused.current = cell; }}
-											onBlur={() => { if (focused.current && id(focused.current) === id(cell)) focused.current = null; }}
+											value={value}
+											onValueChange={(next) => onChange(cell, next)}
+											onFocus={() => { focused.current = cell; setEditing(id(cell)); }}
+											onBlur={() => {
+												if (focused.current && id(focused.current) === id(cell)) focused.current = null;
+												setEditing((current) => (current === id(cell) ? null : current));
+											}}
 											onKeyDown={(event) => {
 												if (onKeyDown?.(event)) return;
 												if (formulaChord(event)) {
@@ -152,8 +169,7 @@ export const AnswerTable = forwardRef<AnswerTableHandle, {
 												if (event.metaKey || event.ctrlKey) onSubmit();
 												else if (!event.shiftKey) move({ row: r + 1, column: c });
 											}}
-											// One line of text, wrapped inside its column: the row grows with it.
-											className="lh-input min-h-8 whitespace-pre-wrap break-words overflow-x-hidden px-2 py-1.5"
+											className={cn("overflow-x-hidden", CELL_TEXT, rendered && "absolute inset-0 overflow-hidden opacity-0")}
 										/>
 									</td>
 								);
