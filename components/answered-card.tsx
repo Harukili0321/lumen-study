@@ -16,7 +16,7 @@ import { MathPathText } from "@/components/math-field";
 import { cn } from "@/lib/utils";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import type { QuestionAnswerData, QuestionHintSnapshot } from "@/src/core";
-import { answeredOptionLetters, answerForPresentation, parseAskInput, parseExplainInput, parseQuizInput } from "@/src/core";
+import { answeredOptionLetters, answerForPresentation, parseAskInput, parseExplainInput, parseQuizInput, unansweredOptions } from "@/src/core";
 import { AnswerAssistStrip, GraderFeedback } from "@/components/answer-assist-strip";
 import { useAppearance } from "@/components/settings/appearance";
 import { questionCardLabel, questionCardStandIn } from "@/components/question-dock";
@@ -54,6 +54,25 @@ function OneLineQuestion({ text, source }: { text: string; source: SourceMark })
 		<span className="font-medium text-foreground" {...source}>
 			<ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:last-child]:inline [&>p:last-child]:m-0">{text}</ToolContentResponse>
 		</span>
+	);
+}
+
+/** The options of a skipped or paused card, as a plain lettered list under
+ *  its question line (owner, 2026-12-13): what he was choosing between, with
+ *  no selection, mark or key. */
+function UnansweredOptions({ options, source }: { options: { mark: string; label: string }[]; source: SourceMark }) {
+	if (options.length === 0) return null;
+	return (
+		<ol className="mt-2 flex flex-col gap-0.5" data-testid="unanswered-options">
+			{options.map(({ mark, label }) => (
+				<li key={mark} className="flex gap-1.5">
+					<span className="shrink-0">{mark}.</span>
+					<span className="min-w-0" {...source}>
+						<ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:first-child]:inline [&>p:first-child]:m-0">{label}</ToolContentResponse>
+					</span>
+				</li>
+			))}
+		</ol>
 	);
 }
 
@@ -216,19 +235,22 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 			<div className="lh-answered-card rounded-xl border p-4 text-[14.5px] text-foreground/80">
 				{setLabel && <div className="mb-1.5">{setLabel}</div>}
 				<OneLineQuestion text={answer.questionText} source={source} />{t.skippedSuffix}
+				<UnansweredOptions options={unansweredOptions(savedAnswer, input, toolCallId)} source={source} />
 				{attemptsStrip}
 				{answer.hints?.length ? <HintsUsed hints={answer.hints} source={source} /> : null}
 			</div>
 		);
 	}
 
-	// A paused question (he stopped to ask the teacher): no key, options,
-	// verdict or confidence — never in the record, never on the card.
+	// A paused question (he stopped to ask the teacher): no key, selection,
+	// verdict or confidence — never in the record, never on the card. Its
+	// options are listed from the call, as on a skipped card.
 	if (answer.aside) {
 		return (
 			<div className="lh-answered-card rounded-xl border p-4 text-[14.5px] text-foreground/80" data-testid="paused-card">
 				{setLabel && <div className="mb-1.5">{setLabel}</div>}
 				<OneLineQuestion text={answer.questionText} source={source} />{t.pausedSuffix(answer.aside.role === "asked")}
+				<UnansweredOptions options={unansweredOptions(savedAnswer, input, toolCallId)} source={source} />
 				{answer.hints?.length ? <HintsUsed hints={answer.hints} source={source} /> : null}
 			</div>
 		);

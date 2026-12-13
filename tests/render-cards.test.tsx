@@ -28,6 +28,7 @@ import {
 	buildAnswer,
 	dismissedAnswer,
 	normalizeOptions,
+	questionDisplayOptions,
 	resolveCorrect,
 	questionNeedsReveal,
 	type QuestionData,
@@ -280,19 +281,40 @@ describe("render smoke tests", () => {
 		assert.ok(html.includes('data-mark="check"') && html.includes('data-mark="x"'));
 	});
 
-	it("AnsweredCard shows a paused question as one muted line: no options, verdict, key or explanation", () => {
+	it("AnsweredCard shows a paused question as a muted line and its options: no verdict, key, selection or explanation", () => {
 		const hint = { text: "Re-check the definition.", at: "2026-01-01T00:00:00Z" };
-		const asked = asideAnswer("quiz", "quiz", quizInput.question, "asked", { working: "maybe Venus", readingThinking: "reading note", hints: [hint] });
+		const asked = asideAnswer("quiz", "quiz", quizInput.question, "asked", { working: "maybe the second one", readingThinking: "reading note", hints: [hint] });
 		const html = renderToStaticMarkup(<AnsweredCard answer={asked} input={quizInput} toolCallId="q1" />);
 		assert.match(html, /data-testid="paused-card"/);
 		assert.match(html, /paused: you asked the teacher/);
 		assert.match(html, /Hints used \(1\)/);
 		assert.doesNotMatch(html, /Re-check the definition/, "the hints stay collapsed");
-		for (const hidden of ["Venus", "Mercury", "innermost", "incorrect", "correct", "answered-confidence", "tucked-explanation", "data-mark"]) assert.ok(!html.includes(hidden), hidden);
+		for (const hidden of ["maybe the second one", "innermost", "incorrect", "correct", "answered-confidence", "tucked-explanation", "data-mark"]) assert.ok(!html.includes(hidden), hidden);
 		const batch = asideAnswer("quiz", "quiz", quizInput.question, "batch");
 		const batchHtml = renderToStaticMarkup(<AnsweredCard answer={batch} input={quizInput} toolCallId="q2" />);
 		assert.match(batchHtml, /— paused/);
 		assert.doesNotMatch(batchHtml, /you asked the teacher|Hints used/);
+		assert.match(batchHtml, /data-testid="unanswered-options"/, "a batch sibling lists its options too");
+	});
+
+	it("a paused or skipped card lists the question's options from the call, in the dock's order and letters", () => {
+		// The dock's own order for this call id (quizzes shuffle by it).
+		const shown = questionDisplayOptions(quizInput.options, "quiz", false, "q1").options.map((o) => o.label);
+		const listed = (html: string) => [...html.matchAll(/<li[^>]*><span[^>]*>([^<]+)<\/span>.*?<p>([^<]+)<\/p>/g)].map((m) => `${m[1]} ${m[2]}`);
+		const expected = shown.map((label, i) => `${"ABC"[i]}. ${label}`);
+		const paused = renderToStaticMarkup(<AnsweredCard answer={asideAnswer("quiz", "quiz", quizInput.question, "asked")} input={quizInput} toolCallId="q1" />);
+		assert.deepEqual(listed(paused), expected);
+		const skipped = renderToStaticMarkup(<AnsweredCard answer={dismissedAnswer("quiz", quizInput.question)} input={quizInput} toolCallId="q1" />);
+		assert.deepEqual(listed(skipped), expected);
+		assert.match(skipped, /— skipped/);
+		// Multi-select shows no letters in the dock: the list numbers them.
+		const multi = { ...quizInput, multiSelect: true, correctAnswer: ["Mercury"] };
+		const multiHtml = renderToStaticMarkup(<AnsweredCard answer={asideAnswer("quiz", "quiz", multi.question, "asked")} input={multi} toolCallId="q1" />);
+		assert.deepEqual(listed(multiHtml).map((row) => row.slice(0, 2)), ["1.", "2.", "3."]);
+		// Without the call there is nothing to list; an answered card is unchanged.
+		assert.ok(!renderToStaticMarkup(<AnsweredCard answer={asideAnswer("quiz", "quiz", quizInput.question, "asked")} toolCallId="q1" />).includes("unanswered-options"));
+		assert.ok(!renderToStaticMarkup(<AnsweredCard answer={asideAnswer("explain", "explain", "Explain it.", "asked")} input={{ question: "Explain it." }} toolCallId="e1" />).includes("unanswered-options"));
+		assert.ok(!renderToStaticMarkup(<AnsweredCard answer={buildAnswer(quizQD(), { values: ["Mercury"] })} input={quizInput} toolCallId="q1" />).includes("unanswered-options"));
 	});
 
 	it("AnsweredCard puts a Hints used disclosure under a normal answer and a skip, and none without hints", () => {
