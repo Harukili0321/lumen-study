@@ -26,6 +26,7 @@ const VERBS: Readonly<Record<string, readonly [string, string]>> = {
 	list_sessions: ["Listed sessions", "Listing sessions"],
 	list_propositions: ["Checked session", "Checking session"],
 	show_image: ["Showed image", "Showing image"],
+	open_pdf: ["Opened PDF", "Opening PDF"],
 	list_chats: ["Listed sessions", "Listing sessions"],
 	read_chat: ["Read session", "Reading session"],
 	web_search: ["Searched the web", "Searching the web"],
@@ -54,7 +55,7 @@ export function toolRowWords(tool: string, input: unknown, running: boolean): To
 	const verbs = VERBS[tool] ?? [`Used ${tool}`, `Using ${tool}`];
 	const verb = verbs[running ? 1 : 0];
 	switch (tool) {
-		case "read": case "ls": case "show_image": return { verb, target: str(inp.path) || "~" };
+		case "read": case "ls": case "show_image": case "open_pdf": return { verb, target: str(inp.path) || "~" };
 		case "find": case "grep": return { verb, target: str(inp.pattern) };
 		case "memory_read": return { verb, target: str(inp.topic) || "index" };
 		case "list_propositions": return { verb, target: str(inp.session) };

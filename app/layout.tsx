@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import "./claude-style.css";
+import "./pdf-reader.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
 import { ActivityProvider } from "@/components/activity-dock";
 import { ServerEventsProvider } from "@/components/server-events";

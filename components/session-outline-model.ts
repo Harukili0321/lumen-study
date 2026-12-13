@@ -114,11 +114,13 @@ export function sessionOutline(messages: readonly LhViewMessage[], threads: read
 	})) : [];
 	const sides = threads.flatMap((thread) => {
 		const asked = thread.messages.filter((m) => m.role === "user");
-		if (!asked.length) return [];
-		const holder = messages.find((message) => message.parts.some((part) => part.sourceMessageId === thread.anchor.messageId)) ?? messages.find((message) => message.id === thread.anchor.messageId);
+		// A PDF pin's thread lives in the reader, not under a segment: not listed.
+		const anchor = thread.anchor;
+		if (!asked.length || !anchor) return [];
+		const holder = messages.find((message) => message.parts.some((part) => part.sourceMessageId === anchor.messageId)) ?? messages.find((message) => message.id === anchor.messageId);
 		return [{
-			threadId: thread.id, segmentId: thread.anchor.messageId, question: asked[0]!.text, questions: asked.length,
-			target: { key: "", messageId: holder?.id ?? thread.anchor.messageId, anchorId: messageAnchorId(thread.anchor.messageId) },
+			threadId: thread.id, segmentId: anchor.messageId, question: asked[0]!.text, questions: asked.length,
+			target: { key: "", messageId: holder?.id ?? anchor.messageId, anchorId: messageAnchorId(anchor.messageId) },
 		}];
 	});
 	return { plan, questions, sides };

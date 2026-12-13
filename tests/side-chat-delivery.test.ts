@@ -313,7 +313,7 @@ describe("append-only main-request delivery", () => {
 		const input = parseSideAskInput({ anchor: f.anchor, text: "Clarify", quotes: ["Selected prose"], quoteCitations: [link] });
 		const response = await f.service.ask(f.chatId, input); const reader = await seenPartial(response);
 		const thread = chatStore.getChat(f.chatId)!.sideChats![0]!;
-		assert.match(thread.id, FORK_ID); assert.equal(thread.anchor.messageId, "work");
+		assert.match(thread.id, FORK_ID); assert.equal(thread.anchor?.messageId, "work");
 		assert.equal(collectCitations(thread.messages[0]!.quoteCitations![0]!)[0]!.citation.messageId, "explanation");
 		f.finish(); await f.service.settled(f.chatId, thread.id); await reader.cancel();
 		for (const messageId of ["missing", record.messages[0]!.id]) {
@@ -383,8 +383,8 @@ describe("append-only main-request delivery", () => {
 		const response = await f.service.ask(f.chatId, { anchor: { ...f.anchor, messageId: "question", partId: "question-t0" }, text: "Question wording?", quotes: ["Which is continuous?"] });
 		const reader = await seenPartial(response); f.finish(); await f.service.settled(f.chatId, forkId(f)); await reader.cancel();
 		const thread = chatStore.getChat(f.chatId)!.sideChats![0]!;
-		assert.equal(thread.id, forkId(f)); assert.equal(thread.anchor.messageId, "explanation");
-		assert.equal(thread.anchor.blockIndex, 0); assert.equal(thread.anchor.blockText, "Explanation about continuity.");
+		assert.equal(thread.id, forkId(f)); assert.equal(thread.anchor?.messageId, "explanation");
+		assert.equal(thread.anchor?.blockIndex, 0); assert.equal(thread.anchor?.blockText, "Explanation about continuity.");
 		assert.doesNotMatch(JSON.stringify(f.contexts), /SECRET-KEY|FORGED-PASSAGE/);
 	});
 

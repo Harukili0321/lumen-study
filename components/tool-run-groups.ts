@@ -172,7 +172,7 @@ export function runRoles(parts: readonly LhViewPart[], ctx: RunContext): RunRole
 
 /** Card tools whose card closes the group once it has something to show
  *  (owner, 2026-12-05: "Header until card shows"). */
-const CARD_TOOLS: ReadonlySet<string> = new Set(["visual", "demo", "memory_commit", "problem", "conclude", "offer_practice", "start_session", "show_image"]);
+const CARD_TOOLS: ReadonlySet<string> = new Set(["visual", "demo", "memory_commit", "problem", "conclude", "offer_practice", "start_session", "show_image", "open_pdf"]);
 
 /** A card tool the teacher is still writing. */
 function isWrittenCard(part: LhViewPart): boolean {

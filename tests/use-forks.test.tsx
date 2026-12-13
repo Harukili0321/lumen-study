@@ -128,3 +128,47 @@ test("folding is saved with the thread", async () => {
 		assert.deepEqual(patches, [{ url: `/api/chats/chat_test/side-chats/${thread.id}`, body: { open: false } }]);
 	} finally { await h.dispose(); }
 });
+
+test("a PDF pin's first question sends the pin under its own thread id, and follow-ups go by that id", async () => {
+	const posts: Record<string, unknown>[] = [];
+	const streams = [ndjson(), ndjson()];
+	const h = await harness(async (_url, options) => {
+		if (options?.method === "POST") { posts.push(JSON.parse(String(options.body))); return new Response(streams[posts.length - 1]!.stream); }
+		return Response.json({ threads: [], answering: {} });
+	});
+	const pin = { threadId: "side_pdf_0123456789abcdef", path: "~/books/calc.pdf", page: 3, x: 0.25, y: 0.6,
+		crop: { mimeType: "image/jpeg", data: "Q1JPUA==" }, pageImage: { mimeType: "image/jpeg", data: "UEFHRQ==" } };
+	const saved: SideChatThread = { id: pin.threadId, pdfPin: { path: pin.path, page: 3, x: 0.25, y: 0.6, cropSnapshotId: "crop", pageSnapshotId: "page" }, open: true,
+		createdAt: "2026-12-13T00:00:00Z", messages: [{ id: "ask_pin", role: "user", text: "What is this?", quotes: ["chain rule"], at: "2026-12-13T00:00:00Z" }] };
+	try {
+		await act(async () => { assert.equal(await h.forks().ask({ pin, quote: "chain rule" }, "What is this?"), true); });
+		assert.deepEqual(posts[0]!.pin, pin);
+		assert.equal(posts[0]!.anchor, undefined, "a pin has no segment");
+		assert.equal(posts[0]!.threadId, undefined);
+		assert.deepEqual(posts[0]!.quotes, ["chain rule"]);
+		assert.equal(posts[0]!.quoteCitations, undefined, "selected page text is not a tutor citation");
+		assert.equal(h.forks().live[pin.threadId]!.answering, true, "the card shows the answer coming before the thread lands");
+		await act(async () => { streams[0]!.frame({ type: "thread", thread: saved }); streams[0]!.frame({ type: "text", text: "The chain rule." }); });
+		assert.equal(h.forks().live[pin.threadId]!.text, "The chain rule.");
+		const done = { ...saved, messages: [...saved.messages, { id: "reply", role: "assistant" as const, text: "The chain rule.", at: "" }] };
+		await act(async () => { streams[0]!.frame({ type: "done", thread: done }); streams[0]!.close(); });
+		assert.equal(h.forks().draft, null, "a pin never opens a box in the transcript");
+
+		await act(async () => { assert.equal(await h.forks().ask({ threadId: pin.threadId }, "Which comes first?"), true); });
+		assert.equal(posts[1]!.threadId, pin.threadId);
+		assert.equal(posts[1]!.pin, undefined);
+		assert.equal(posts[1]!.anchor, undefined);
+	} finally { await h.dispose(); }
+});
+
+test("a pin's question that fails stays out of the transcript: the reason is on its thread id", async () => {
+	const h = await harness(async (_url, options) => options?.method === "POST"
+		? Response.json({ error: "That PDF is not part of this session" }, { status: 400 }) : Response.json({ threads: [], answering: {} }));
+	const pin = { threadId: "side_pdf_fedcba9876543210", path: "~/books/other.pdf", page: 1, x: 0.5, y: 0.5,
+		crop: { mimeType: "image/jpeg", data: "Q1JPUA==" }, pageImage: { mimeType: "image/jpeg", data: "UEFHRQ==" } };
+	try {
+		await act(async () => { assert.equal(await h.forks().ask({ pin }, "What is this?"), false); });
+		assert.equal(h.forks().draft, null);
+		assert.equal(h.forks().live[pin.threadId]!.error, "That PDF is not part of this session");
+	} finally { await h.dispose(); }
+});

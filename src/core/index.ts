@@ -30,6 +30,8 @@ export * from "./render-settings.ts";
 
 export * from "./question-core.ts";
 export * from "./question-attachments.ts";
+// The PDF reader's allowlist and the open_pdf payload (session-pdfs.ts).
+export * from "./session-pdfs.ts";
 export * from "./question-assist.ts";
 // The teaching assistant's check: render-failure reports, card placement, button texts.
 export * from "./assistant-check.ts";

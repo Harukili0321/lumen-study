@@ -9,8 +9,10 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import { SvgImage } from "@/components/artifacts/svg-image";
 import { imageSvgDocument } from "@/components/artifacts/image-card";
 import { useImageSnapshot } from "@/components/artifacts/use-image-snapshot";
+import { usePdfReader } from "@/components/pdf-reader/pdf-reader-context";
 import {
 	embedLearnerImage,
+	pdfLabel,
 	readQuestionAttachments,
 	type QuestionAttachment,
 	type QuestionAttachmentRecords,
@@ -18,6 +20,7 @@ import {
 	type VisualResult,
 } from "@/src/core";
 import { useQuestionDockStrings } from "@/components/i18n/question-dock";
+import { usePdfReaderStrings } from "@/components/i18n/pdf-reader";
 
 /**
  * Question attachments on the client (owner design 2026-12-02): the items
@@ -187,7 +190,7 @@ function AttachmentItem({ item, resolved, figureClass }: { item: QuestionAttachm
 		: "pdf" in item && resolved?.crop === "failed"
 			? t.cropFailed
 			: undefined;
-	return <SnapshotAttachment resolved={resolved} caption={item.caption} note={note} figureClass={figureClass} />;
+	return <SnapshotAttachment resolved={resolved} caption={item.caption} note={note} figureClass={figureClass} pdf={"pdf" in item ? item.pdf : undefined} />;
 }
 
 function Caption({ caption, note }: { caption?: string; note?: string }) {
@@ -216,10 +219,21 @@ function Placeholder({ text }: { text: string }) {
 	return <div className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground" role="status">{text}</div>;
 }
 
-function SnapshotAttachment({ resolved, caption, note, figureClass }: { resolved?: ResolvedQuestionAttachment; caption?: string; note?: string; figureClass: string }) {
+function SnapshotAttachment({ resolved, caption, note, figureClass, pdf }: {
+	resolved?: ResolvedQuestionAttachment;
+	caption?: string;
+	note?: string;
+	figureClass: string;
+	/** A PDF page's snapshot: a click opens the PDF reader at that page
+	 *  (owner design 2026-12-11) instead of the large view. */
+	pdf?: { path: string; page: number };
+}) {
 	const t = useQuestionDockStrings().attachments;
+	const pdfT = usePdfReaderStrings();
 	const snapshot = useImageSnapshot(resolved?.snapshotId);
 	const overlay = useSessionMermaid();
+	const reader = usePdfReader();
+	const readerPage = pdf && reader?.pdfs.includes(pdf.path) ? pdf : null;
 	if (!resolved || !snapshot.image) {
 		return (
 			<figure data-testid="question-attachment-image">
@@ -233,10 +247,11 @@ function SnapshotAttachment({ resolved, caption, note, figureClass }: { resolved
 		<figure data-testid="question-attachment-image">
 			<button
 				type="button"
-				className="group relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-lg bg-white"
-				onClick={() => overlay?.openFigure(imageSvgDocument(image), false)}
-				aria-label={t.openLarge}
-				title={t.openLarge}
+				className={`group relative block w-fit max-w-full overflow-hidden rounded-lg bg-white ${readerPage ? "cursor-pointer" : "cursor-zoom-in"}`}
+				onClick={() => readerPage ? reader?.open(readerPage.path, readerPage.page) : overlay?.openFigure(imageSvgDocument(image), false)}
+				aria-label={readerPage ? pdfT.attachmentOpen(readerPage.page, pdfLabel(readerPage.path)) : t.openLarge}
+				title={readerPage ? pdfT.attachmentTitle : t.openLarge}
+				{...(readerPage ? { "data-testid": "question-attachment-open-pdf" } : {})}
 			>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
 				<img

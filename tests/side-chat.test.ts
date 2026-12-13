@@ -491,9 +491,9 @@ describe("side chat service", () => {
 		assert.deepEqual(record.messages, before, "the teaching record never changes");
 		const thread = record.sideChats![0]!;
 		assert.equal(thread.open, true);
-		assert.equal(thread.anchor.messageId, anchor.messageId);
-		assert.equal(thread.anchor.blockIndex, 0);
-		assert.equal(thread.anchor.blockText, "First paragraph.\n\nSecond paragraph.");
+		assert.equal(thread.anchor?.messageId, anchor.messageId);
+		assert.equal(thread.anchor?.blockIndex, 0);
+		assert.equal(thread.anchor?.blockText, "First paragraph.\n\nSecond paragraph.");
 		assert.deepEqual(thread.messages.map((m) => m.role), ["user", "assistant"]);
 		assert.deepEqual(thread.messages[0]!.quotes, ["the limit"]);
 		assert.ok(record.turns?.some((t) => t.messageId === thread.messages[1]!.id), "usage keyed to the side answer");
@@ -519,7 +519,7 @@ describe("side chat service", () => {
 		answer("two");
 		const second = (await readAll(await service.ask(chatId, { anchor, text: "q2", quotes: ["second selection"] }))).at(-1)!.thread!;
 		assert.notEqual(second.id, first.id, "a second question opens a second fork");
-		assert.equal(second.anchor.messageId, first.anchor.messageId, "under the same segment");
+		assert.equal(second.anchor?.messageId, first.anchor?.messageId, "under the same segment");
 		for (const id of [first.id, second.id]) assert.match(id, /^side_[a-z0-9]+_[0-9a-f]{8}$/);
 		answer("three");
 		await readAll(await service.ask(chatId, { threadId: first.id, text: "q3", quotes: [] }));

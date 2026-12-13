@@ -19,6 +19,8 @@ export { masteryView, mistakesView, setMistakeMastered, type MasteryView } from 
 export { projectOverview } from "./project-overview.ts";
 export { NotesImportError } from "../agent/subagents/extraction.ts";
 export { convertPdf } from "../agent/subagents/pdf-ops.ts";
+// The PDF reader beside the lesson: the session's PDFs and pdf.js's runtime files.
+export { listSessionPdfs, readSessionPdf, pdfjsAsset, type SessionPdfEntry } from "./session-pdfs.ts";
 export { joinPages } from "../agent/subagents/pdf-markdown.ts";
 export { convertOfficeDocument, officeKindOf, OfficeDocumentError } from "../agent/subagents/office-markdown.ts";
 export { billOcrToSource, cancelOcr, ocrProgress, ocrQuote, ocrScannedPages, OcrUnavailableError, OCR_JOB_ID, type OcrQuote, type OcrSpend } from "./pdf-ocr.ts";
