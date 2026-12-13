@@ -209,7 +209,7 @@ describe("a question with answerColumns", () => {
 describe("a challenge with answerColumns", () => {
 	const wrong = (text: string): QuestionAssistEntry => ({
 		id: "e1", requestId: "r1", toolCallId: "q1", messageId: "a1", tool: "explain", op: "grade", at: "2026-12-13T00:00:00Z",
-		answer: { text }, grade: { correct: false, feedback: "B 的返回值不对。" }, attempt: true, text: "Look at B again.",
+		answer: { text }, grade: { correct: false, feedback: "B 的返回值不对。" }, attempt: true, hint: "Look at B again.",
 	});
 
 	it("a miss lists the attempt as its table; the same table cannot be checked again", async () => {
@@ -222,7 +222,7 @@ describe("a challenge with answerColumns", () => {
 				asked.push(req);
 				const entry = wrong((req.answer as { text: string }).text);
 				state.entries = [entry];
-				return { ok: true, outcome: { correct: false, final: false, feedback: entry.grade!.feedback, hint: entry.text, entry } };
+				return { ok: true, outcome: { correct: false, final: false, feedback: entry.grade!.feedback, entry } };
 			},
 		});
 		await render(<Dock input={CHALLENGE} assist={assist()} />);
@@ -236,6 +236,7 @@ describe("a challenge with answerColumns", () => {
 		const attempt = q("[data-testid='challenge-attempt'] [data-testid='submitted-answer-table']");
 		assert.ok(attempt, "the attempt shows as a table");
 		assert.deepEqual([...attempt!.querySelectorAll("tbody td")].map((td) => td.textContent), ["A", "", "", "5"]);
+		assert.match(q("[data-testid='challenge-attempt-hint']")!.textContent!, /Look at B again\./);
 		assert.equal(cell(0, 3).textContent, "5", "the rows stay to be edited");
 		assert.equal(submitButton().hasAttribute("disabled"), true, "unchanged since the attempt");
 		await type(0, 3, "3");

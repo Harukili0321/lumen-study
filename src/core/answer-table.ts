@@ -110,12 +110,16 @@ function mathBars(body: string): string {
 	return out;
 }
 
+/** A bar in words, escaped as Markdown reads it: the bar as \|, and the
+ * backslashes right before it doubled, so they stay backslashes. */
+const escapeBars = (text: string) => text.replace(/(\\*)\|/g, (_bar, slashes: string) => slashes + slashes + "\\|");
+
 /** One cell as it is sent: one line, and no bar that would split the row
  * (escaped in words, a command in a formula). */
 function cellText(value: string): string {
 	const line = value.replace(/\s*[\r\n]+\s*/g, " ").trim();
 	if (!line.includes("|")) return line;
-	return readContentSpans(line).map((span) => (span.kind === "math" ? span.open + mathBars(span.body) + span.close : span.raw.replace(/\|/g, "\\|"))).join("");
+	return readContentSpans(line).map((span) => (span.kind === "math" ? span.open + mathBars(span.body) + span.close : escapeBars(span.raw))).join("");
 }
 
 const rowLine = (cells: readonly string[]) => `| ${cells.join(" | ")} |`;
@@ -147,9 +151,16 @@ function rowCells(line: string): string[] | null {
 	let cell = "";
 	for (let i = 1; i < text.length; i++) {
 		const c = text[i]!;
-		if (c === "\\" && text[i + 1] === "|") { cell += "|"; i++; }
-		else if (c === "|") { cells.push(cell.trim()); cell = ""; }
-		else cell += c;
+		if (c === "|") { cells.push(cell.trim()); cell = ""; continue; }
+		if (c !== "\\") { cell += c; continue; }
+		// Backslashes before a bar come in escaped pairs; an odd one left
+		// over escapes the bar. Anywhere else they are themselves.
+		let run = 1;
+		while (text[i + run] === "\\") run++;
+		const beforeBar = text[i + run] === "|";
+		cell += "\\".repeat(beforeBar ? Math.floor(run / 2) : run);
+		i += run - 1;
+		if (beforeBar && run % 2 === 1) { cell += "|"; i++; }
 	}
 	return cell === "" ? cells : null;
 }

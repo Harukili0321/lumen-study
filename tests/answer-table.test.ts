@@ -148,6 +148,14 @@ describe("the table as text", () => {
 		assert.deepEqual(readAnswerTable(["a", "b"], text), [["x | y", "$\\vert x\\vert \\le \\Vert v\\Vert$ and $P(A\\vert B)$"]]);
 	});
 
+	it("backslashes right before a bar are escaped with it; others are left alone", () => {
+		const rows = [["a\\|b", "c\\\\|d"], ["\\alpha and C:\\dir\\", "e\\"]];
+		const text = answerTableText(["a", "b"], rows);
+		assert.deepEqual(text.split("\n").slice(2), ["| a\\\\\\|b | c\\\\\\\\\\|d |", "| \\alpha and C:\\dir\\ | e\\ |"]);
+		assert.deepEqual(readAnswerTable(["a", "b"], text), rows);
+		assert.deepEqual(readAnswerTable(["a", "b"], "| a | b |\n| --- | --- |\n| x\\\\| y |"), [["x\\", "y"]], "an even run leaves the bar a separator");
+	});
+
 	it("reads its own text back", () => {
 		const rows = [["A", "$(-\\infty,+\\infty)$", "a\\|b | c", "3"], ["B", "", "", "3"]];
 		assert.deepEqual(readAnswerTable(COLUMNS, answerTableText(COLUMNS, rows)), rows);
