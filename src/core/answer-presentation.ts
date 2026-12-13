@@ -1,9 +1,22 @@
 /** Read-only provenance for historical question cards. Never persist this
  * projection: answer identities, ordering, grading, and learner text remain
  * the recorded facts; only model-authored display text comes from the call. */
-import { displayedOptionLetter, normalizeOptions, optionLetterAt, type QuestionAnswerData } from "./question-core.ts";
+import { displayedOptionLetter, normalizeOptions, optionLetterAt, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
 import { parseAskInput, parseExplainInput, parseQuizInput } from "./tool-parts.ts";
 import { repairMathForDisplay } from "./math-delims.ts";
+
+/** The options of a paused or skipped question as its card showed them
+ *  (owner, 2026-12-13): rebuilt from the call in the dock's order, since
+ *  such a record carries none. `mark` is the dock's letter, or the option's
+ *  number where the dock gave no letters. Never the key. Empty for any
+ *  other record, a free-text question, or a call that does not parse. */
+export function unansweredOptions(answer: QuestionAnswerData, input: unknown, toolCallId: string | undefined): { mark: string; label: string }[] {
+	if ((!answer.dismissed && !answer.aside) || !toolCallId) return [];
+	const source = answer.kind === "quiz" ? parseQuizInput(input) : answer.kind === "ask" ? parseAskInput(input) : undefined;
+	if (!source?.options?.length) return [];
+	const { options, optionOrder } = questionDisplayOptions(source.options, answer.kind, source.multiSelect === true, toolCallId);
+	return options.map((option, i) => ({ mark: displayedOptionLetter(optionOrder, i + 1) ?? String(i + 1), label: option.label }));
+}
 
 /** Read-only lettering for the transcript and the side-chat lesson view.
  *  Older rows already have their display indices; the call only verifies
