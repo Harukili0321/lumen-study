@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { createTextLayer, cutPinImages, openPdfDocument, pageText, type CutImage } from "./pdfjs-client";
 import {
 	PDF_READER_DEFAULT_WIDTH, PDF_READER_WIDTH_KEY, clampReaderWidth, currentPageAt, newPinThreadId,
-	parsePageInput, parseReaderWidth, stepZoom,
+	parsePageInput, parseReaderWidth, releasePageSurface, stepZoom,
 } from "./pdf-reader-geometry";
 import type { PdfReaderApi, PdfReaderTarget } from "./pdf-reader-context";
 import { PinThreadCard, type PinThreadView } from "./pin-thread-card";
@@ -458,7 +458,11 @@ const PdfPage = memo(function PdfPage({ number, size, scale, getPage, scrollRef,
 		return () => observer.disconnect();
 	}, [scrollRef]);
 	useEffect(() => {
-		if (!near) return;
+		if (!near) {
+			// The cleanup below has stopped any drawing; now drop what was drawn.
+			releasePageSurface(canvasRef.current, textRef.current);
+			return;
+		}
 		const proxy = getPage(number);
 		const canvas = canvasRef.current;
 		const text = textRef.current;

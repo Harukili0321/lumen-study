@@ -152,10 +152,11 @@ describe("the auto agent", () => {
 		const { engine, requests } = scripted([fauxAssistantMessage([fauxText("Hello.")])]);
 		await createAutoAgent(contexts(id), { engine, chatId: id }).prompt("Hi.");
 		assert.equal(requests[0]!.system, composeInstructions("auto"));
-		assert.deepEqual(requests[0]!.tools, ["ask_user_question", "batch", "conclude", "demo", "find", "grep", ...LOADS, "ls", "offer_practice", "pdf",
+		assert.deepEqual(requests[0]!.tools, ["ask_user_question", "batch", "conclude", "demo", "find", "grep", ...LOADS, "ls", "offer_practice", "open_pdf", "pdf",
 			"pause", "plan_cancel", "plan_init", "probe", "probe_done", "problem", "quiz", "read", "research", "show_image", "visual"].sort());
 		const { descriptions } = requests[0]!;
 		assert.ok(descriptions.quiz!.startsWith("Teach mode only: load_teach first. "));
+		assert.ok(descriptions.open_pdf!.startsWith("Teach mode only: load_teach first. "));
 		assert.ok(descriptions.problem!.startsWith("Practice mode only: load_practice first. "));
 		assert.ok(descriptions.probe_done!.startsWith("Probe mode only: load_probe first. "));
 		assert.ok(descriptions.pdf!.startsWith("Probe and teach modes only: load_probe or load_teach first. "), "these contexts give the base no job tools");

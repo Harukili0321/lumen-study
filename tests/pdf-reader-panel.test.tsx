@@ -149,6 +149,20 @@ describe("the reader's geometry", () => {
 		assert.ok(id.startsWith(SIDE_PIN_THREAD_PREFIX));
 		assert.equal(parseSideAskInput({ pin: pinBody({ threadId: id }), text: "?" }).pin?.threadId, id);
 	});
+
+	it("a page out of reach gives back its bitmap and its text layer, and keeps its box and pins", () => {
+		const { document } = parseHTML(`<html><body><div data-pdf-page="4" style="width:600px;height:800px">
+			<canvas width="1200" height="1600"></canvas><div class="textLayer"><span>The chain rule.</span><span>dy/dx</span></div>
+			<button data-pdf-pin="side_pdf_a_b">1</button></div></body></html>`);
+		const canvas = document.querySelector("canvas") as unknown as HTMLCanvasElement;
+		const layer = document.querySelector(".textLayer")!;
+		geometry.releasePageSurface(canvas, layer);
+		assert.deepEqual([Number(canvas.width), Number(canvas.height)], [0, 0], "a canvas of no size holds no bitmap");
+		assert.equal(layer.childNodes.length, 0);
+		assert.ok(document.querySelector("[data-pdf-pin]"), "the pin stays");
+		assert.match(document.querySelector("[data-pdf-page]")!.getAttribute("style")!, /height:800px/, "the box keeps the page's place in the scroll");
+		assert.doesNotThrow(() => geometry.releasePageSurface(null, null), "before the page has mounted");
+	});
 });
 
 // ── pinned side questions: input, turns, delivery ───────────────────────────

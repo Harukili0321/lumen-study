@@ -98,6 +98,20 @@ export function newPinThreadId(random: () => string = () => crypto.randomUUID().
 	return `side_pdf_${Date.now().toString(36)}_${random()}`;
 }
 
+/**
+ * Give back what a page drew once it is out of reach: a canvas of no size
+ * holds no bitmap, and the text layer's spans go. Every page stays mounted
+ * as a sized box with its pins, so without this a long PDF keeps one
+ * bitmap for each page the learner has scrolled past.
+ */
+export function releasePageSurface(canvas: { width: number; height: number } | null, text: { replaceChildren: () => void } | null): void {
+	if (canvas) {
+		canvas.width = 0;
+		canvas.height = 0;
+	}
+	text?.replaceChildren();
+}
+
 /** The pixels a cut is rendered at: its long side about `longSide`. */
 export function renderScaleFor(widthPt: number, heightPt: number, longSide: number): number {
 	const side = Math.max(widthPt, heightPt);
