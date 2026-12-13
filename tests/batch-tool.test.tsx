@@ -100,7 +100,7 @@ describe("where batch is registered", () => {
 
 	it("never carries a question, a dispatch, a write or an interface tool", () => {
 		for (const name of ["quiz", "probe", "explain", "recall", "ask_user_question", "ask_profile_step", "research", "demo", "visual", "pdf",
-			"memory_commit", "todo", "plan_init", "plan_cancel", "start_session", "set_session_title", "show_image", "send_to_user", "probe_done",
+			"memory_commit", "todo", "plan_init", "plan_cancel", "start_session", "set_session_title", "show_image", "open_pdf", "send_to_user", "probe_done",
 			"problem", "conclude", "offer_practice", "calculate", "batch"]) {
 			assert.equal(BATCHABLE_TOOLS.has(name), false, name);
 		}

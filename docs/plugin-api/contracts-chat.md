@@ -26,6 +26,7 @@
 - [QuestionAssistEntry](#questionassistentry) — supporting declaration
 - [SideChatAnchor](#sidechatanchor) — supporting declaration
 - [SideChatMessage](#sidechatmessage) — supporting declaration
+- [SideChatPdfPin](#sidechatpdfpin) — supporting declaration
 - [SideChatThread](#sidechatthread) — supporting declaration
 - [TurnUsage](#turnusage) — supporting declaration
 - [TurnUsageKind](#turnusagekind) — supporting declaration
@@ -1874,6 +1875,7 @@ export interface SideChatMessage {
     stopped?: boolean;
     pending?: boolean;
     error?: string;
+    imagesOmitted?: boolean;
 }
 ```
 
@@ -1890,6 +1892,7 @@ export interface SideChatMessage {
 - [stopped](#sidechatmessage-stopped)
 - [pending](#sidechatmessage-pending)
 - [error](#sidechatmessage-error)
+- [imagesOmitted](#sidechatmessage-imagesomitted)
 
 ### SideChatMessage id
 
@@ -1977,17 +1980,113 @@ assistant only: the call failed; `text` is whatever arrived.
 error?: string;
 ```
 
+### SideChatMessage imagesOmitted
+
+assistant only, PDF pin threads: the answering model takes no images,
+so it saw only the page's text and the place in words.
+
+```ts
+imagesOmitted?: boolean;
+```
+
+## SideChatPdfPin
+
+Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
+
+Where a PDF pin sits, and what the side model is shown of it: a spot
+the learner clicked on one page of one of the session's PDFs
+(core/session-pdfs.ts). The two images are session snapshots, so the
+thread keeps them when the file moves.
+
+```ts
+export interface SideChatPdfPin {
+    path: string;
+    page: number;
+    x: number;
+    y: number;
+    cropSnapshotId: string;
+    pageSnapshotId: string;
+    pageText?: string;
+}
+```
+
+**Member index** (including nested object members; inherited members are defined in the linked base types):
+
+- [path](#sidechatpdfpin-path)
+- [page](#sidechatpdfpin-page)
+- [x](#sidechatpdfpin-x)
+- [y](#sidechatpdfpin-y)
+- [cropSnapshotId](#sidechatpdfpin-cropsnapshotid)
+- [pageSnapshotId](#sidechatpdfpin-pagesnapshotid)
+- [pageText](#sidechatpdfpin-pagetext)
+
+### SideChatPdfPin path
+
+The PDF's path, exactly as the session refers to it.
+
+```ts
+path: string;
+```
+
+### SideChatPdfPin page
+
+1-based page number.
+
+```ts
+page: number;
+```
+
+### SideChatPdfPin x
+
+The spot, 0–1 from the page's left and top edges.
+
+```ts
+x: number;
+```
+
+### SideChatPdfPin y
+
+```ts
+y: number;
+```
+
+### SideChatPdfPin cropSnapshotId
+
+A close-up around the spot, which a red dot marks.
+
+```ts
+cropSnapshotId: string;
+```
+
+### SideChatPdfPin pageSnapshotId
+
+The whole page, small.
+
+```ts
+pageSnapshotId: string;
+```
+
+### SideChatPdfPin pageText
+
+The page's text layer (clipped), when it has one: scans have none.
+
+```ts
+pageText?: string;
+```
+
 ## SideChatThread
 
 Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
 
 One side thread per explanation and associated question, displayed in
-the shared floating/docked companion rather than inline windows.
+the shared floating/docked companion rather than inline windows; or one
+per PDF pin (`pdfPin`, no `anchor`), shown at its pin on the page.
 
 ```ts
 export interface SideChatThread {
     id: string;
-    anchor: SideChatAnchor;
+    anchor?: SideChatAnchor;
+    pdfPin?: SideChatPdfPin;
     open: boolean;
     createdAt: string;
     messages: SideChatMessage[];
@@ -1995,12 +2094,13 @@ export interface SideChatThread {
 }
 ```
 
-**Related types:** [SideChatAnchor](contracts-chat.md#sidechatanchor), [SideChatMessage](contracts-chat.md#sidechatmessage).
+**Related types:** [SideChatAnchor](contracts-chat.md#sidechatanchor), [SideChatMessage](contracts-chat.md#sidechatmessage), [SideChatPdfPin](contracts-chat.md#sidechatpdfpin).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
 - [id](#sidechatthread-id)
 - [anchor](#sidechatthread-anchor)
+- [pdfPin](#sidechatthread-pdfpin)
 - [open](#sidechatthread-open)
 - [createdAt](#sidechatthread-createdat)
 - [messages](#sidechatthread-messages)
@@ -2014,8 +2114,18 @@ id: string;
 
 ### SideChatThread anchor
 
+Absent on a PDF pin thread.
+
 ```ts
-anchor: SideChatAnchor;
+anchor?: SideChatAnchor;
+```
+
+### SideChatThread pdfPin
+
+Present on a PDF pin thread only.
+
+```ts
+pdfPin?: SideChatPdfPin;
 ```
 
 ### SideChatThread open

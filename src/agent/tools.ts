@@ -29,6 +29,7 @@ import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
 import { createShowImageTool } from "./tools/show-image.ts";
+import { createOpenPdfTool } from "./tools/open-pdf.ts";
 import { withQuestionAttachments, type QuestionAttachmentContext } from "./tools/question-attachments.ts";
 import { offerPracticeToolFor } from "./tools/practice-offer.ts";
 import { healToolRecord } from "./tools/heal.ts";
@@ -529,6 +530,8 @@ export function createTeacherTools(
 			// The learner-image display twin of read (issue #363): teacher
 			// only, always on — it shows the learner their own file.
 			show_image: createShowImageTool(ctx),
+			// The PDF reader beside the lesson (2026-12-11): teacher only, always on.
+			open_pdf: createOpenPdfTool(),
 			...(ctx.memory ? { memory_read: memoryReadTool(ctx.memory) } : {}),
 			...planTools(ctx),
 			offer_practice: offerPracticeToolFor(ctx),

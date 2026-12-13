@@ -89,6 +89,7 @@ const TOOL_VERBS_ZH: Readonly<Record<string, Tense>> = {
 	list_sessions: ["列出会话", "正在列出会话"],
 	list_propositions: ["查看会话", "正在查看会话"],
 	show_image: ["展示图片", "正在展示图片"],
+	open_pdf: ["打开了 PDF", "正在打开 PDF"],
 	list_chats: ["列出会话", "正在列出会话"],
 	read_chat: ["读取会话", "正在读取会话"],
 	web_search: ["联网搜索", "正在联网搜索"],

@@ -8,7 +8,7 @@
  * /side-chats and its change events; a stream's newer text is never rewound
  * by an older read. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { serializeCitation, sideSegmentId, type LhMessage, type SideChatThread, type TextSelector } from "@/src/core";
+import { serializeCitation, sideSegmentId, type LhMessage, type SideChatThread, type SidePinInput, type TextSelector } from "@/src/core";
 import { useServerEvent, useServerResync } from "./server-events";
 
 export interface SidePassage { text: string; sourceMessageId: string; selector?: Omit<TextSelector, "text"> }
@@ -21,8 +21,11 @@ export interface ForkLive {
 	error?: string;
 }
 
-/** A new fork under a segment, or a follow-up in an existing one. */
-export type ForkTarget = { segmentId: string; passage?: SidePassage } | { threadId: string };
+/** A new fork under a segment, a follow-up in an existing one, or the first
+ *  question at a new PDF pin (components/pdf-reader): the pin carries its
+ *  thread id, its place and the two images; `quote` is page text the learner
+ *  selected. */
+export type ForkTarget = { segmentId: string; passage?: SidePassage } | { threadId: string } | { pin: SidePinInput; quote?: string };
 
 type StreamEvent = { type: string; thread?: SideChatThread; text?: string; error?: string };
 
@@ -145,15 +148,19 @@ export function useForks(chatId: string, messages: readonly LhMessage[], getWork
 	 *  new fork that fails (from any entry point) comes back as the open box
 	 *  under its segment, holding the question, its passage and the error. */
 	const ask = useCallback(async (target: ForkTarget, text: string, retry = false): Promise<boolean> => {
-		const threadId = "threadId" in target ? target.threadId : undefined;
+		const pin = "pin" in target ? target.pin : undefined;
+		const threadId = "threadId" in target ? target.threadId : pin?.threadId;
 		if (threadId && liveRef.current[threadId]?.answering) return false;
 		if (!text.trim() && !retry) return false;
-		const segmentId = threadId ? threadsRef.current.find((thread) => thread.id === threadId)?.anchor.messageId : (target as { segmentId: string }).segmentId;
-		if (!segmentId) return false;
+		const existing = threadId ? threadsRef.current.find((thread) => thread.id === threadId) : undefined;
+		if ("threadId" in target && !existing) return false;
+		// A pin thread has no segment: its id stands in for the request's key.
+		const segmentId = "segmentId" in target ? target.segmentId : existing?.anchor?.messageId;
+		if (!segmentId && !threadId) return false;
 		const passage = "passage" in target ? target.passage : undefined;
 		const quote = passage ? serializeCitation({ version: 1, chatId, messageId: passage.sourceMessageId, text: passage.text,
 			...(passage.selector ?? { start: 0, end: passage.text.length, prefix: "", suffix: "" }) }) : undefined;
-		const key = threadId ?? newForkKey(segmentId);
+		const key = threadId ?? newForkKey(segmentId!);
 		const previous = uncertain.current.get(key);
 		const requestId = previous && previous.text === text && previous.quote === quote ? previous.requestId : `ask_${crypto.randomUUID().replaceAll("-", "")}`;
 		uncertain.current.set(key, { text, quote, requestId });
@@ -165,12 +172,14 @@ export function useForks(chatId: string, messages: readonly LhMessage[], getWork
 			patchLive(threadId, { answering: true, text: "", error: undefined });
 		} else setDraftError(null);
 		try {
-			const working = segmentId === sideSegmentId(messagesRef.current) ? workingRef.current?.() : undefined;
+			const working = segmentId && segmentId === sideSegmentId(messagesRef.current) ? workingRef.current?.() : undefined;
 			const response = await fetch(`/api/chats/${chatId}/side-chats`, {
 				method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
 				body: JSON.stringify({
-					...(threadId ? { threadId } : { anchor: { messageId: segmentId, partId: `${segmentId}-t0`, blockIndex: 0, blockText: "This teaching segment and its question." } }),
-					text, quotes: passage ? [passage.text] : [], ...(quote ? { quoteCitations: [quote] } : {}), requestId,
+					// A pin's first question carries the pin itself; the server finds the
+					// thread by its id when a resend arrives after it was opened.
+					...(pin ? { pin } : threadId ? { threadId } : { anchor: { messageId: segmentId, partId: `${segmentId}-t0`, blockIndex: 0, blockText: "This teaching segment and its question." } }),
+					text, quotes: passage ? [passage.text] : pin && "quote" in target && target.quote ? [target.quote] : [], ...(quote ? { quoteCitations: [quote] } : {}), requestId,
 					...(retry ? { retry: true } : {}), ...(working ? { working } : {}),
 				}),
 			});
@@ -194,7 +203,7 @@ export function useForks(chatId: string, messages: readonly LhMessage[], getWork
 				patchLive(threadId, { answering: false, error: message });
 			} else {
 				drafts.current.set(key, text);
-				setDraft({ segmentId, ...(passage ? { passage } : {}) });
+				setDraft({ segmentId: segmentId!, ...(passage ? { passage } : {}) });
 				setDraftError(message);
 			}
 			return false;

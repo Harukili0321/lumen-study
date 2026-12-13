@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@/src/core";
 import { CitationChip } from "./citation-chip";
+import { usePdfReader } from "./pdf-reader/pdf-reader-context";
+import { usePdfReaderStrings } from "./i18n/pdf-reader";
 
 function fileIcon(label: string) {
 	const extension = label.split(".").at(-1)?.toLowerCase();
@@ -50,6 +52,27 @@ export function FilePathChip({ path, contentEditable, className }: FilePathChipP
 	);
 }
 
+/** A path in the transcript: a PDF the session refers to opens in the PDF
+ *  reader beside the lesson (owner design 2026-12-11); any other path, or
+ *  any path outside a chat page, stays a plain chip. */
+function TranscriptPathChip({ path }: { path: string }) {
+	const t = usePdfReaderStrings();
+	const reader = usePdfReader();
+	if (!reader || !reader.pdfs.includes(path)) return <FilePathChip path={path} />;
+	return (
+		<button
+			type="button"
+			data-testid="pdf-chip-open"
+			aria-label={t.chipOpen(filePathLabel(path))}
+			title={`${path}\n${t.chipTitle}`}
+			onClick={(event) => { event.stopPropagation(); reader.open(path); }}
+			className="max-w-full cursor-pointer rounded align-middle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>span]:transition-colors [&>span]:hover:bg-accent"
+		>
+			<FilePathChip path={path} />
+		</button>
+	);
+}
+
 /** Ordinary learner text stays ordinary text; only quoted paths and tutor
  *  citations become chips. */
 export function PathText({ text }: { text: string }) {
@@ -57,7 +80,7 @@ export function PathText({ text }: { text: string }) {
 		<>
 			{parseComposerTokens(text).map((part) => (
 				<Fragment key={part.start}>
-					{part.kind === "path" ? <FilePathChip path={part.path} />
+					{part.kind === "path" ? <TranscriptPathChip path={part.path} />
 						: part.kind === "citation" ? <CitationChip citation={part.citation} variant="transcript" />
 						: part.text}
 				</Fragment>

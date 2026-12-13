@@ -22,7 +22,7 @@
  */
 
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
-import type { ChatRecord, SideChatAnchor, SideChatMessage, SideChatThread } from "./contracts/chat.ts";
+import type { ChatRecord, ImageSnapshot, SideChatAnchor, SideChatMessage, SideChatPdfPin, SideChatThread } from "./contracts/chat.ts";
 import type { LhMarkerMessage, LhMessage } from "./native-messages.ts";
 import type { LhViewMessage, LhViewPart } from "./view.ts";
 import { continuesText, seamsOf } from "./view.ts";
@@ -163,6 +163,8 @@ function sideDeliveryLedger(messages: readonly LhMessage[]) {
 export function sideConversationEntries(record: Pick<ChatRecord, "messages" | "sideChats">, after: readonly LhMessage[] = record.messages): LhMarkerMessage[] {
 	const { delivered, revisions } = sideDeliveryLedger(after);
 	const present = new Set(after.map((message) => message.id));
+	const pins = new Map((record.sideChats ?? []).flatMap((thread) => thread.pdfPin
+		? [[thread.id, { pin: thread.pdfPin, firstQuestionId: thread.messages.find((message) => message.role === "user")?.id }] as const] : []));
 	const changes: { threadId: string; message: SideChatMessage; previous?: SideChatMessage }[] = [];
 	for (const thread of record.sideChats ?? []) {
 		const previous = delivered.get(thread.id);
@@ -188,7 +190,10 @@ export function sideConversationEntries(record: Pick<ChatRecord, "messages" | "s
 		const text = !previous ? message.text : extendsPrevious ? message.text.slice(previous.text.length) : message.text;
 		const label = message.role === "user" ? "Learner" : "Helper";
 		const kind = !previous ? "" : previous.text === message.text ? " (reply status update)" : extendsPrevious ? " (continued reply)" : " (updated wording of the earlier reply)";
-		const quoted = !previous ? (message.quotes ?? []).map((quote) => `Quoted tutor passage:\n${quote}`).join("\n\n") : "";
+		const pin = pins.get(threadId);
+		// A pin's place rides its first question, once (the teacher gets words, never the images).
+		const pinned = !previous && pin && message.id === pin.firstQuestionId ? pdfPinPlaceText(pin.pin) : "";
+		const quoted = [pinned, ...(!previous ? (message.quotes ?? []).map((quote) => `${pin ? "Text the learner selected on the page" : "Quoted tutor passage"}:\n${quote}`) : [])].filter(Boolean).join("\n\n");
 		const status = message.pending ? "\n[This helper reply is still generating; later text will arrive in a subsequent update.]" :
 			message.stopped ? "\n[The learner stopped this helper reply; it is incomplete.]" :
 			message.error !== undefined ? "\n[This helper reply failed or was interrupted; any recorded text is incomplete.]" :
@@ -230,7 +235,35 @@ export interface SideAskInput {
 	requestId?: string;
 	/** Current unsubmitted working; reference context, not a submitted answer. */
 	working?: string;
+	/** The first question of a new PDF pin thread (instead of `anchor`). */
+	pin?: SidePinInput;
 }
+
+/** An image the client cut from the rendered page (base64, png or jpeg). */
+export interface SidePinImage {
+	mimeType: string;
+	data: string;
+}
+
+/** A new pin: where it is, what the side model sees of it. The client mints
+ *  the thread id (`side_pdf_…`) so its open view knows the thread at once. */
+export interface SidePinInput {
+	threadId: string;
+	path: string;
+	page: number;
+	x: number;
+	y: number;
+	pageText?: string;
+	crop: SidePinImage;
+	pageImage: SidePinImage;
+}
+
+/** A pin thread's id: the prefix keeps it apart from segment threads (`side_<messageId>`). */
+export const SIDE_PIN_THREAD_PREFIX = "side_pdf_";
+/** The page text handed to the side model is clipped to this many characters. */
+export const SIDE_PIN_PAGE_TEXT_MAX_CHARS = 6_000;
+/** Each pin image's base64, at most (about 3 MiB of image). */
+export const SIDE_PIN_IMAGE_MAX_CHARS = 4_000_000;
 
 const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -254,6 +287,35 @@ export function parseSideAnchor(raw: unknown): SideChatAnchor {
 		partId: a.partId,
 		blockIndex: a.blockIndex,
 		blockText: clip(a.blockText, SIDE_QUOTE_MAX_CHARS),
+	};
+}
+
+function parsePinImage(raw: unknown, name: string): SidePinImage {
+	const image = raw as { mimeType?: unknown; data?: unknown } | null;
+	if (!image || typeof image !== "object" || (image.mimeType !== "image/png" && image.mimeType !== "image/jpeg")) throw new SideChatInputError(`pin.${name} must be a png or jpeg image`);
+	if (typeof image.data !== "string" || !image.data || image.data.length > SIDE_PIN_IMAGE_MAX_CHARS || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)) {
+		throw new SideChatInputError(`pin.${name} data is invalid or too large`);
+	}
+	return { mimeType: image.mimeType, data: image.data };
+}
+
+/** Validate a new pin's shape; the server separately checks that the PDF is one of the session's. */
+export function parseSidePin(raw: unknown): SidePinInput {
+	if (!raw || typeof raw !== "object") throw new SideChatInputError("pin must be an object");
+	const pin = raw as Record<string, unknown>;
+	if (typeof pin.threadId !== "string" || !pin.threadId.startsWith(SIDE_PIN_THREAD_PREFIX) || !ID_RE.test(pin.threadId)) throw new SideChatInputError("pin.threadId is invalid");
+	if (typeof pin.path !== "string" || !pin.path.trim() || pin.path.length > 4_096) throw new SideChatInputError("pin.path is invalid");
+	if (typeof pin.page !== "number" || !Number.isSafeInteger(pin.page) || pin.page < 1) throw new SideChatInputError("pin.page must be a positive integer");
+	for (const axis of ["x", "y"] as const) {
+		const value = pin[axis];
+		if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) throw new SideChatInputError(`pin.${axis} must be between 0 and 1`);
+	}
+	if (pin.pageText !== undefined && typeof pin.pageText !== "string") throw new SideChatInputError("pin.pageText must be a string");
+	const pageText = typeof pin.pageText === "string" ? clip(pin.pageText.trim(), SIDE_PIN_PAGE_TEXT_MAX_CHARS) : "";
+	return {
+		threadId: pin.threadId, path: pin.path, page: pin.page, x: pin.x as number, y: pin.y as number,
+		...(pageText ? { pageText } : {}),
+		crop: parsePinImage(pin.crop, "crop"), pageImage: parsePinImage(pin.pageImage, "pageImage"),
 	};
 }
 
@@ -291,7 +353,12 @@ export function parseSideAskInput(raw: unknown): SideAskInput {
 		if (typeof threadId !== "string" || !ID_RE.test(threadId)) throw new SideChatInputError("threadId is invalid");
 		return { threadId, text, quotes: quotes.map((q) => clip(q, SIDE_QUOTE_MAX_CHARS)), ...extra, ...references };
 	}
-	if (body.anchor === undefined) throw new SideChatInputError("either threadId or anchor is required");
+	if (body.pin !== undefined) {
+		if (body.anchor !== undefined) throw new SideChatInputError("a question takes an anchor or a pin, not both");
+		if (quoteCitations !== undefined) throw new SideChatInputError("a pin's selected text has no tutor citation");
+		return { pin: parseSidePin(body.pin), text, quotes: quotes.map((q) => clip(q, SIDE_QUOTE_MAX_CHARS)), ...extra };
+	}
+	if (body.anchor === undefined) throw new SideChatInputError("either threadId, anchor or pin is required");
 	return { anchor: parseSideAnchor(body.anchor), text, quotes: quotes.map((q) => clip(q, SIDE_QUOTE_MAX_CHARS)), ...extra, ...references };
 }
 
@@ -312,6 +379,17 @@ export function newSideThreadId(): string {
  *  saved before 2026-12-11 keep their `side_<segment>` ids. */
 export function newSideThread(anchor: SideChatAnchor, at = new Date().toISOString()): SideChatThread {
 	return { id: newSideThreadId(), anchor, open: true, createdAt: at, messages: [] };
+}
+
+/** A new PDF pin thread; its images are already session snapshots. */
+export function newSidePinThread(id: string, pin: SideChatPdfPin, at = new Date().toISOString()): SideChatThread {
+	return { id, pdfPin: pin, open: true, createdAt: at, messages: [] };
+}
+
+/** Where a pin is, in words (for the side model and the teacher). */
+export function pdfPinPlaceText(pin: Pick<SideChatPdfPin, "path" | "page" | "x" | "y">): string {
+	const percent = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 100);
+	return `Pinned on the learner's PDF "${pin.path}", page ${pin.page}, about ${percent(pin.x)}% from the left and ${percent(pin.y)}% from the top.`;
 }
 
 export function newSideQuestion(text: string, quotes: readonly string[], at = new Date().toISOString()): SideChatMessage {
@@ -627,10 +705,24 @@ export function sideChatLessonDocument(messages: readonly LhMessage[]): string {
 export interface SideModelTurn {
 	role: "user" | "assistant";
 	text: string;
+	/** user only: images after the text (a PDF pin's first question). */
+	images?: ImageSnapshot[];
 }
 
 function quoteBlocks(quotes: readonly string[] | undefined): string {
 	return (quotes ?? []).map((q) => `<quote>\n${q}\n</quote>`).join("\n\n");
+}
+
+/** A pin thread's opening: the place, the page text and how to read the images. */
+function pinIntroduction(pin: SideChatPdfPin, withImages: boolean): string {
+	const lines = [`The learner opened this side question on a spot of one of their PDFs. ${pdfPinPlaceText(pin)}`];
+	lines.push(withImages
+		? "The first image is a close-up around the spot; a red dot marks the exact place. The second image is the whole page."
+		: "Images of the spot could not be shown to you: the selected model does not take images. Work from the page text and the position.");
+	lines.push(pin.pageText
+		? `The page's text layer:\n\n<page_text>\n${pin.pageText}\n</page_text>`
+		: "The page has no text layer (it is probably a scan or a handwritten page)." + (withImages ? " Read it from the images." : ""));
+	return lines.join("\n\n");
 }
 
 /**
@@ -638,22 +730,24 @@ function quoteBlocks(quotes: readonly string[] | undefined): string {
  * message. The lesson document and the anchor passage ride the first
  * user turn; earlier answers replay as assistant turns (a failed or
  * stopped answer keeps its partial text plus a note, so roles alternate).
+ * A pin thread opens with its place and page text instead of a passage, and
+ * its two images ride that first turn when `pinImages` supplies them
+ * (absent = the model takes no images).
  */
-export function sideChatModelTurns(thread: SideChatThread, lessonDocument: string): SideModelTurn[] {
+export function sideChatModelTurns(thread: SideChatThread, lessonDocument: string, pinImages?: readonly ImageSnapshot[]): SideModelTurn[] {
 	const turns: SideModelTurn[] = [];
 	thread.messages.forEach((message, i) => {
 		if (message.role === "user") {
 			const parts: string[] = [];
 			if (i === 0) {
-				parts.push(
-					`<lesson>\n${lessonDocument || "(The session has no teaching content yet.)"}\n</lesson>`,
-					`The learner opened this side question on the following passage of the lesson:\n\n<passage>\n${thread.anchor.blockText}\n</passage>`,
-				);
+				parts.push(`<lesson>\n${lessonDocument || "(The session has no teaching content yet.)"}\n</lesson>`);
+				if (thread.pdfPin) parts.push(pinIntroduction(thread.pdfPin, (pinImages?.length ?? 0) > 0));
+				else if (thread.anchor) parts.push(`The learner opened this side question on the following passage of the lesson:\n\n<passage>\n${thread.anchor.blockText}\n</passage>`);
 			}
 			const quotes = quoteBlocks(message.quotes);
-			if (quotes) parts.push(`The learner highlighted:\n\n${quotes}`);
+			if (quotes) parts.push(`${thread.pdfPin ? "The learner selected this text on the page" : "The learner highlighted"}:\n\n${quotes}`);
 			parts.push(`Side question: ${message.text}`);
-			turns.push({ role: "user", text: parts.join("\n\n") });
+			turns.push({ role: "user", text: parts.join("\n\n"), ...(i === 0 && thread.pdfPin && pinImages?.length ? { images: [...pinImages] } : {}) });
 		} else {
 			const notes: string[] = [];
 			if (message.stopped) notes.push("(The learner stopped this answer here.)");

@@ -25,6 +25,7 @@ describe("toolRowWords", () => {
 		assert.deepEqual(toolRowWords("list_sessions", {}, false), { verb: "Listed sessions", target: "" });
 		assert.deepEqual(toolRowWords("list_propositions", { session: "chat_1" }, false), { verb: "Checked session", target: "chat_1" });
 		assert.deepEqual(toolRowWords("show_image", { path: "a.png" }, false), { verb: "Showed image", target: "a.png" });
+		assert.deepEqual(toolRowWords("open_pdf", { path: "~/book.pdf", page: 3 }, true), { verb: "Opening PDF", target: "~/book.pdf" });
 		assert.deepEqual(toolRowWords("mystery", {}, false), { verb: "Used mystery", target: "" });
 	});
 });

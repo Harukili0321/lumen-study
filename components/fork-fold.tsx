@@ -21,6 +21,7 @@ import { Textarea } from "./ui/textarea";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { useSideThreadStrings } from "./i18n/side-thread";
+import { usePdfReaderStrings } from "./i18n/pdf-reader";
 import type { ForkLive, SidePassage } from "./use-forks";
 
 export interface ForkDictation {
@@ -136,6 +137,38 @@ export function ForkInput({ placeholder, answering = false, autoFocus = false, p
 	);
 }
 
+/** A fork's conversation: its questions and answers, the answer in flight,
+ *  and the retry. Shared by the transcript's fold and a PDF pin's card
+ *  (components/pdf-reader/pin-thread-card.tsx). */
+export function ForkConversation({ thread, live, onRetry }: {
+	/** Absent until a new thread's first snapshot lands. */
+	thread?: SideChatThread;
+	live?: ForkLive;
+	onRetry: () => void;
+}) {
+	const t = useSideThreadStrings();
+	const pdfT = usePdfReaderStrings();
+	const answering = live?.answering === true;
+	return <>
+		{thread?.messages.map((message) => (
+			<div key={message.id} data-testid={message.role === "user" ? "side-learner-message" : "side-helper-message"}
+				className={message.role === "user" ? "ml-auto flex w-fit max-w-[85%] flex-col gap-1.5 rounded-xl bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]" : "flex flex-col gap-1.5 text-sm"}>
+				{message.quotes?.map((quote, index) => <Passage key={index} text={quote} citation={collectCitations(message.quoteCitations?.[index] ?? "")[0]?.citation} />)}
+				{message.role === "user" ? <p className="whitespace-pre-wrap font-medium">{message.text}</p> : <MessageResponse>{message.text}</MessageResponse>}
+				{message.imagesOmitted && <span data-testid="side-images-omitted" className="font-ui text-xs text-muted-foreground">{pdfT.imagesOmitted}</span>}
+				{message.stopped && <span className="font-ui text-xs text-muted-foreground">{t.stopped}</span>}
+				{message.error && <span role="alert" className="text-xs text-destructive">{message.error}</span>}
+			</div>
+		))}
+		{answering && <div data-testid="side-streaming-answer" className="text-sm">
+			{live!.text ? <MessageResponse isAnimating>{live!.text}</MessageResponse> : <BrailleSpinner label={t.answering} />}
+		</div>}
+		{live?.error && <p role="alert" className="text-xs text-destructive">{live.error}</p>}
+		{thread && forkOwesAnswer(thread, live) && <button type="button" data-testid="fork-retry" onClick={onRetry}
+			className="self-start font-ui text-xs text-muted-foreground hover:text-foreground">{t.retryAnswer}</button>}
+	</>;
+}
+
 /** One fork, folded in under its segment. */
 export function ForkFold({ thread, live, onToggle, onRetry, followUp }: {
 	thread: SideChatThread;
@@ -161,21 +194,7 @@ export function ForkFold({ thread, live, onToggle, onRetry, followUp }: {
 				<ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
 			</button>
 			{open && <div data-testid="fork-body" className="mt-2 flex flex-col gap-3 pb-1 font-prose">
-				{thread.messages.map((message) => (
-					<div key={message.id} data-testid={message.role === "user" ? "side-learner-message" : "side-helper-message"}
-						className={message.role === "user" ? "ml-auto flex w-fit max-w-[85%] flex-col gap-1.5 rounded-xl bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]" : "flex flex-col gap-1.5 text-sm"}>
-						{message.quotes?.map((quote, index) => <Passage key={index} text={quote} citation={collectCitations(message.quoteCitations?.[index] ?? "")[0]?.citation} />)}
-						{message.role === "user" ? <p className="whitespace-pre-wrap font-medium">{message.text}</p> : <MessageResponse>{message.text}</MessageResponse>}
-						{message.stopped && <span className="font-ui text-xs text-muted-foreground">{t.stopped}</span>}
-						{message.error && <span role="alert" className="text-xs text-destructive">{message.error}</span>}
-					</div>
-				))}
-				{answering && <div data-testid="side-streaming-answer" className="text-sm">
-					{live!.text ? <MessageResponse isAnimating>{live!.text}</MessageResponse> : <BrailleSpinner label={t.answering} />}
-				</div>}
-				{live?.error && <p role="alert" className="text-xs text-destructive">{live.error}</p>}
-				{forkOwesAnswer(thread, live) && <button type="button" data-testid="fork-retry" onClick={onRetry}
-					className="self-start font-ui text-xs text-muted-foreground hover:text-foreground">{t.retryAnswer}</button>}
+				<ForkConversation thread={thread} live={live} onRetry={onRetry} />
 				{followUp}
 			</div>}
 		</div>

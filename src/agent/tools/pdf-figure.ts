@@ -48,7 +48,7 @@ function checkPdfFile(stat: Stats): void {
 
 /** Read at most the checked size plus one byte, including if the file grows
  * during the read. Owned storage can be handed directly to pdfjs. */
-async function readPdfFigureFile(absolute: string, signal?: AbortSignal): Promise<Uint8Array> {
+export async function readPdfFigureFile(absolute: string, signal?: AbortSignal): Promise<Uint8Array> {
 	checkPdfFile(await fs.stat(absolute));
 	signal?.throwIfAborted();
 	const handle = await fs.open(absolute, "r");
@@ -99,6 +99,15 @@ async function openFigurePdf(rawPath: string, page: number, signal?: AbortSignal
 		throw new Error(`PDF ${path} has ${pages} page${pages === 1 ? "" : "s"}; page ${page} does not exist`);
 	}
 	return { path, doc, close: task.destroy };
+}
+
+/** How many pages a readable PDF has (open_pdf's check). */
+export async function pdfPageCount(rawPath: string, signal?: AbortSignal): Promise<number> {
+	const { doc, close } = await openFigurePdf(rawPath, 1, signal);
+	const pages = doc.numPages;
+	await close();
+	signal?.throwIfAborted();
+	return pages;
 }
 
 /** Dispatch-time gate: an unusable PDF or page fails the visual call. */

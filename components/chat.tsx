@@ -141,6 +141,10 @@ import { outlineKeyOfPart, sessionOutline, type OutlineSideEntry, type OutlineTa
 import { FigureWindowContext, diagramLanguages, useFigureWindowState } from "@/components/figure-window-context";
 import { FigureWindow } from "@/components/figure-window";
 import { newForkKey, useForks } from "@/components/use-forks";
+import { PdfReaderContext, usePdfReaderState } from "@/components/pdf-reader/pdf-reader-context";
+import { PdfReaderDock, type PdfAskSpot, type PdfPinMark } from "@/components/pdf-reader/pdf-reader-panel";
+import type { PinThreadView } from "@/components/pdf-reader/pin-thread-card";
+import { PdfFilesButton } from "@/components/pdf-reader/pdf-files-button";
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "@/components/practice-dock";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
@@ -1436,7 +1440,8 @@ export function Chat({
 	const forksBySegment = useMemo(() => {
 		const bySegment = new Map<string, SideChatThread[]>();
 		for (const thread of [...forks.threads].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-			if (thread.messages.length === 0) continue;
+			// A PDF pin's thread has no segment: it shows at its pin, in the reader.
+			if (thread.messages.length === 0 || !thread.anchor) continue;
 			bySegment.set(thread.anchor.messageId, [...bySegment.get(thread.anchor.messageId) ?? [], thread]);
 		}
 		return bySegment;
@@ -2001,6 +2006,42 @@ export function Chat({
 		[pluginDiagramLanguageKey],
 	);
 
+	// THE PDF READER beside the lesson (owner design 2026-12-11): a click on a
+	// page asks a side question pinned there — one thread per pin, answered in
+	// a card beside the pin (owner design 2026-12-13), never in the main chat.
+	// The thread is a fork without a segment: same hook, same conversation.
+	const pdfReader = usePdfReaderState({ chatId, record: nativeMessages, view: messages });
+	const pdfReaderPath = pdfReader.current?.path;
+	const pdfPins = useMemo((): PdfPinMark[] => {
+		const marks: PdfPinMark[] = [];
+		for (const thread of [...forks.threads].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+			const pin = thread.pdfPin;
+			if (pin && pin.path === pdfReaderPath) marks.push({ threadId: thread.id, page: pin.page, x: pin.x, y: pin.y, label: String(marks.length + 1) });
+		}
+		return marks;
+	}, [pdfReaderPath, forks.threads]);
+	/** The pin whose card is open (one at a time). */
+	const [openPdfPin, setOpenPdfPin] = useState<string | null>(null);
+	const closePdfPin = () => {
+		if (openPdfPin) void recording.finishFor(`side:${openPdfPin}`);
+		setOpenPdfPin(null);
+	};
+	const askAtPdfSpot = async ({ draft, quote, text }: PdfAskSpot): Promise<boolean> => {
+		const accepted = await forks.ask({ pin: draft, ...(quote ? { quote } : {}) }, text);
+		if (accepted) setOpenPdfPin(draft.threadId);
+		return accepted;
+	};
+	const pdfPinView = (threadId: string): PinThreadView => {
+		const live = forks.live[threadId];
+		return {
+			thread: forks.threads.find((thread) => thread.id === threadId), live,
+			onRetry: () => { void forks.ask({ threadId }, "", true); },
+			followUp: <ForkInput testId="pdf-pin-follow-up" autoFocus placeholder={sideStr.placeholderFollowUp} answering={live?.answering === true} chatId={chatId}
+				draft={forks.draftFor(threadId)} readDraft={() => forks.draftFor(threadId)} onDraftChange={(text) => forks.saveDraft(threadId, text)}
+				dictation={forkDictationFor(threadId)} onSubmit={(text) => forks.ask({ threadId }, text)} onStop={() => forks.stop(threadId)} />,
+		};
+	};
+
 	// Overlay mirrors for the layered-Esc gate (owner 2026-10-04): the
 	// lh:kbd-abort-turn handler reads these at EVENT time — declared here
 	// beside their states, consumed below wherever the states live.
@@ -2462,6 +2503,7 @@ ${draft}` : item.text);
 		>
 		<JobsContext.Provider value={jobs}>
 		<FigureWindowContext.Provider value={figureWindow}>
+		<PdfReaderContext.Provider value={pdfReader}>
 		<QuestionAttachmentRecordsContext.Provider value={questionAttachmentRecords}>
 		<CitationActionsContext.Provider value={citationActions}>
 		{/* The session surface: the transcript column (header + scroller) and
@@ -2638,6 +2680,7 @@ ${draft}` : item.text);
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<span className={narrowSession ? "hidden" : "contents"}><ReadingWidthToggle /></span>
+					<PdfFilesButton api={pdfReader} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
 
@@ -3132,6 +3175,9 @@ ${draft}` : item.text);
 					}}
 				/>
 				</Conversation>
+				<PdfReaderDock chatId={chatId} api={pdfReader} rowRef={sessionFindScopeRef} pins={pdfPins}
+					activeThreadId={openPdfPin} activeThread={openPdfPin ? pdfPinView(openPdfPin) : null}
+					onOpenPin={setOpenPdfPin} onClosePin={closePdfPin} onAskSpot={askAtPdfSpot} />
 				{/* The teacher's task list, at the area's left edge above the dock. */}
 				<SessionTodoRail items={todoItems} bottomClearance={dockReserve} />
 				{outline && (
@@ -3204,6 +3250,7 @@ ${draft}` : item.text);
 		</div>
 		</CitationActionsContext.Provider>
 		</QuestionAttachmentRecordsContext.Provider>
+		</PdfReaderContext.Provider>
 		</FigureWindowContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>

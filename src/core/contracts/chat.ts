@@ -229,13 +229,40 @@ export interface SideChatMessage {
 	pending?: boolean;
 	/** assistant only: the call failed; `text` is whatever arrived. */
 	error?: string;
+	/** assistant only, PDF pin threads: the answering model takes no images,
+	 *  so it saw only the page's text and the place in words. */
+	imagesOmitted?: boolean;
+}
+
+/** Where a PDF pin sits, and what the side model is shown of it: a spot
+ *  the learner clicked on one page of one of the session's PDFs
+ *  (core/session-pdfs.ts). The two images are session snapshots, so the
+ *  thread keeps them when the file moves. */
+export interface SideChatPdfPin {
+	/** The PDF's path, exactly as the session refers to it. */
+	path: string;
+	/** 1-based page number. */
+	page: number;
+	/** The spot, 0–1 from the page's left and top edges. */
+	x: number;
+	y: number;
+	/** A close-up around the spot, which a red dot marks. */
+	cropSnapshotId: string;
+	/** The whole page, small. */
+	pageSnapshotId: string;
+	/** The page's text layer (clipped), when it has one: scans have none. */
+	pageText?: string;
 }
 
 /** One side thread per explanation and associated question, displayed in
- * the shared floating/docked companion rather than inline windows. */
+ * the shared floating/docked companion rather than inline windows; or one
+ * per PDF pin (`pdfPin`, no `anchor`), shown at its pin on the page. */
 export interface SideChatThread {
 	id: string;
-	anchor: SideChatAnchor;
+	/** Absent on a PDF pin thread. */
+	anchor?: SideChatAnchor;
+	/** Present on a PDF pin thread only. */
+	pdfPin?: SideChatPdfPin;
 	/** Saved open/closed state for this thread. */
 	open: boolean;
 	createdAt: string;

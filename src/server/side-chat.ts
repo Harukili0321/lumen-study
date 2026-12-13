@@ -9,9 +9,12 @@ import type { ChatRecord, SideChatMessage, SideChatThread } from "../core/contra
 import type { ChatStore } from "../core/ports.ts";
 import { failedOutputCallIds, newMessageId, recapTextBlocks, userFacingTextOf } from "../core/native-messages.ts";
 import {
-	newSideQuestion, newSideThread, sideSegmentId, sideChatLessonDocument,
-	sideChatModelTurns, sideThreadAwaitsAnswer, type SideAskInput,
+	newSidePinThread, newSideQuestion, newSideThread, sideSegmentId, sideChatLessonDocument,
+	sideChatModelTurns, sideThreadAwaitsAnswer, type SideAskInput, type SidePinImage,
 } from "../core/side-chat.ts";
+import { sessionPdfPaths } from "../core/session-pdfs.ts";
+import type { ImageSnapshot } from "../core/contracts.ts";
+import { learnerImageFromBytes } from "../agent/tools/learner-image.ts";
 import { collectCitations } from "../core/citations.ts";
 import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
 import { resolveSideQuestionSpec } from "../core/settings-resolution.ts";
@@ -38,7 +41,18 @@ export interface SideChatDeps {
 	engineFor: (record: ChatRecord) => Promise<SideEngine | Response>;
 	instructions: () => string;
 	beforeAsk?: (chatId: string) => Promise<void>;
+	/** A pin image as a stored snapshot (bounded, upright, png/jpeg; id = content hash). */
+	pinImage?: (image: SidePinImage, source: string) => Promise<ImageSnapshot & { snapshotId: string }>;
 }
+
+/** Normalize a client-cut pin image the way every learner image is stored. */
+async function storedPinImage(image: SidePinImage, source: string): Promise<ImageSnapshot & { snapshotId: string }> {
+	const stored = await learnerImageFromBytes(Buffer.from(image.data, "base64"), source);
+	return { snapshotId: stored.snapshotId, mimeType: stored.mimeType, data: stored.data, width: stored.width, height: stored.height };
+}
+
+/** An image costs the side model roughly this many tokens (the window check). */
+const PIN_IMAGE_TOKENS = 1_600;
 interface SideRun {
 	controller: AbortController;
 	text: string;
@@ -127,12 +141,32 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 		if (!initial) return Response.json({ error: "Unknown chat" }, { status: 404 });
 		const engine = await deps.engineFor(initial);
 		if (engine instanceof Response) return engine;
+		// A new pin: only a PDF this session refers to (core/session-pdfs.ts);
+		// its images are normalized before the synchronous section below.
+		let pinImages: { crop: ImageSnapshot & { snapshotId: string }; page: ImageSnapshot & { snapshotId: string } } | undefined;
+		const newPin = input.pin && !(initial.sideChats ?? []).some((thread) => thread.id === input.pin!.threadId) ? input.pin : undefined;
+		if (newPin) {
+			if (!sessionPdfPaths(initial.messages).includes(newPin.path)) return Response.json({ error: "That PDF is not part of this session" }, { status: 400 });
+			try {
+				const store = deps.pinImage ?? storedPinImage;
+				const source = `${newPin.path}#page=${newPin.page}`;
+				pinImages = { crop: await store(newPin.crop, source), page: await store(newPin.pageImage, source) };
+			} catch {
+				return Response.json({ error: "The picture of that spot could not be read. Try again." }, { status: 400 });
+			}
+		}
 		// No awaits between reading, deduplicating, saving and registration.
 		const record = deps.chatStore.getChat(chatId);
 		if (!record) return Response.json({ error: "Unknown chat" }, { status: 404 });
 		const threads = record.sideChats ?? [];
-		let target = input.threadId ? threads.find((thread) => thread.id === input.threadId) : undefined;
+		const threadId = input.threadId ?? input.pin?.threadId;
+		let target = threadId ? threads.find((thread) => thread.id === threadId) : undefined;
 		if (input.threadId && !target) return Response.json({ error: "Unknown side conversation" }, { status: 404 });
+		if (!target && input.pin) {
+			if (!pinImages) return Response.json({ error: "Unknown side conversation" }, { status: 404 });
+			const { threadId: id, crop: _crop, pageImage: _pageImage, ...place } = input.pin;
+			target = newSidePinThread(id, { ...place, cropSnapshotId: pinImages.crop.snapshotId, pageSnapshotId: pinImages.page.snapshotId });
+		}
 		if (!target && input.anchor) {
 			// One fork per question (2026-12-11): a first question always opens
 			// its own thread under its segment. A resend of the same first
@@ -155,7 +189,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 				const citations = collectCitations(link);
 				const citation = citations[0]?.citation;
 				const source = citation && record.messages.find((message) => message.id === citation.messageId && message.role === "assistant");
-				if (citations.length !== 1 || citations[0]!.source !== link || !citation || citation.chatId !== chatId || citation.text.trim() !== input.quotes[index] || !source || sideSegmentId(record.messages, source.id) !== target.anchor.messageId) {
+				if (citations.length !== 1 || citations[0]!.source !== link || !citation || citation.chatId !== chatId || citation.text.trim() !== input.quotes[index] || !source || !target.anchor || sideSegmentId(record.messages, source.id) !== target.anchor.messageId) {
 					return Response.json({ error: "The quoted source is not in this teaching segment" }, { status: 400 });
 				}
 			}
@@ -183,12 +217,21 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 			modelThread = thread;
 		}
 		const lesson = sideChatLessonDocument(record.messages);
-		const turns = sideChatModelTurns(modelThread, lesson);
+		// A pin's images: the stored snapshots, when the model takes images.
+		const seesImages = engine.model.input.includes("image");
+		const pin = thread.pdfPin;
+		const snapshotOf = (id: string) => (pinImages?.crop.snapshotId === id ? pinImages.crop : pinImages?.page.snapshotId === id ? pinImages.page : undefined) ?? record.imageSnapshots?.[id];
+		const shown = pin && seesImages ? [snapshotOf(pin.cropSnapshotId), snapshotOf(pin.pageSnapshotId)].filter((image): image is ImageSnapshot => !!image) : undefined;
+		const turns = sideChatModelTurns(modelThread, lesson, shown?.map(({ mimeType, data, width, height }) => ({ mimeType, data, width, height })));
 		if (input.working?.trim()) turns[turns.length - 1]!.text += `\n\nLearner's current working (not submitted):\n${input.working.trim()}`;
 		const instructions = deps.instructions();
-		const estimatedTokens = Math.ceil((instructions.length + turns.reduce((sum, turn) => sum + turn.text.length, 0)) / 4);
+		const estimatedTokens = Math.ceil((instructions.length + turns.reduce((sum, turn) => sum + turn.text.length, 0)) / 4) + (shown?.length ?? 0) * PIN_IMAGE_TOKENS;
 		if (engine.model.contextWindow > 0 && estimatedTokens > Math.max(1, engine.model.contextWindow - Math.min(COMPACTION_RESERVE_TOKENS, engine.model.maxTokens))) {
 			return Response.json({ error: "This side conversation and lesson exceed the selected model's context window. Select a model with a larger context window." }, { status: 400 });
+		}
+		if (pinImages) {
+			deps.chatStore.saveImageSnapshot(chatId, pinImages.crop.snapshotId, { mimeType: pinImages.crop.mimeType, data: pinImages.crop.data, width: pinImages.crop.width, height: pinImages.crop.height });
+			deps.chatStore.saveImageSnapshot(chatId, pinImages.page.snapshotId, { mimeType: pinImages.page.mimeType, data: pinImages.page.data, width: pinImages.page.width, height: pinImages.page.height });
 		}
 		const stored = deps.chatStore.updateSideChats(chatId, (current) => current.some((entry) => entry.id === thread.id)
 			? current.map((entry) => entry.id === thread.id ? thread : entry) : [...current, thread]);
@@ -212,6 +255,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 				const at = new Date().toISOString();
 				const answer: SideChatMessage = {
 					id: run.answerId, role: "assistant", text: result.text, at, model: run.model, requestId: input.requestId,
+					...(pin && !seesImages ? { imagesOmitted: true } : {}),
 					...(result.outcome === "aborted" ? { stopped: true } : {}),
 					...(result.outcome === "error" ? { error: result.errorMessage ?? "The model call failed." } : {}),
 				};
