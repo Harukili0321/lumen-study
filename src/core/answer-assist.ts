@@ -52,6 +52,18 @@ export function normalizeTypedAnswer(text: string | undefined): string {
 	return (text ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** A saved grade as it rides an answer (`AnswerAssist.grade`): the verdict,
+ *  the sentence, the model that gave it, and the write-up mark of a correct
+ *  answer only. */
+export function savedGrade(grade: { correct: boolean; feedback: string; writeUpIncomplete?: true }, model?: string): { correct: boolean; feedback: string; model?: string; writeUpIncomplete?: true } {
+	return {
+		correct: grade.correct,
+		feedback: grade.feedback,
+		...(model ? { model } : {}),
+		...(grade.correct && grade.writeUpIncomplete === true ? { writeUpIncomplete: true as const } : {}),
+	};
+}
+
 /** Fold the helper's part into an answer: the server's record and the
  *  client's optimistic copy use the same rule. A give-up is an answer with
  *  nothing chosen, graded wrong. A grade sets the verdict of a typed answer;
@@ -85,6 +97,8 @@ export interface GradeOutcome {
 	final: boolean;
 	/** The model that graded a typed answer. */
 	model?: string;
+	/** A correct free answer that was not written out the way the question asks. */
+	writeUpIncomplete?: true;
 	/** The saved call: a recorded attempt, or the final grade of a typed answer. */
 	entry?: QuestionAssistEntry;
 	/** A hint was due after a wrong answer and could not be produced. Nothing
@@ -127,7 +141,7 @@ export function assistDockNext(mode: AssistMode, state: AssistDockState, event: 
 		case "checked": {
 			const { outcome } = event;
 			if (outcome.final) {
-				const grade = event.typed ? { correct: outcome.correct, feedback: outcome.feedback ?? "", ...(outcome.model ? { model: outcome.model } : {}) } : undefined;
+				const grade = event.typed ? savedGrade({ correct: outcome.correct, feedback: outcome.feedback ?? "", ...(outcome.writeUpIncomplete ? { writeUpIncomplete: true as const } : {}) }, outcome.model) : undefined;
 				return { state: { status: "idle" }, effect: { submit: grade ? { grade } : {} } };
 			}
 			if (outcome.entry) return { state: { status: "idle" }, effect: { attempted: true } };

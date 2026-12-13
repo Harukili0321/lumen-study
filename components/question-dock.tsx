@@ -12,7 +12,8 @@ import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { INSERT_TEXT_EVENT, PathInput, pathInputClassName } from "@/components/path-input";
 import { TemplateFill, type TemplateFillHandle } from "@/components/template-fill";
-import { FORMULA_CHORD_LABEL, formulaChord, FormulaInsertRow, MathField, unwrapMath, wrapMath } from "@/components/math-field";
+import { AnswerTable, type AnswerTableCell, type AnswerTableHandle } from "@/components/answer-table";
+import { FORMULA_CHORD_LABEL, formulaChord, FormulaInsertRow, MathField, SUBMIT_CHORD_LABEL, unwrapMath, wrapMath } from "@/components/math-field";
 import { DraftImageStrip, useDraftImages } from "@/components/draft-images";
 import { imagesOf } from "@/components/pasted-images";
 import { MalformedQuestion } from "@/components/malformed-question";
@@ -39,6 +40,10 @@ import {
 	fillTemplate,
 	readTemplateValues,
 	templateBlankCount,
+	answerColumnsOf,
+	answerTableText,
+	readAnswerTable,
+	withSpareRow,
 	toggleOption,
 	toggleOther,
 	type AnswerRequest,
@@ -573,6 +578,20 @@ function QuestionDockForm({
 	});
 	const blankValuesRef = useRef(blankValues);
 	const templateFillRef = useRef<TemplateFillHandle>(null);
+	/* THE ANSWER TABLE (owner, 2026-12-13): a free-answer question whose
+	 * answer is written row by row hands over the column headings, and
+	 * "Your answer" is a table (components/answer-table.tsx). The field's
+	 * text is that table as Markdown, "" while no cell is filled. The rows
+	 * come from the restored draft when it is this table; any other draft
+	 * starts empty. */
+	// Keyed by the headings themselves: a record sync re-copies `input`.
+	const tableKey = answerColumnsOf(toolName, input).join("\n");
+	const tableColumns = useMemo(() => (tableKey ? tableKey.split("\n") : []), [tableKey]);
+	const table = tableColumns.length > 0;
+	const [tableRows, setTableRows] = useState<string[][]>(() =>
+		table ? withSpareRow(readAnswerTable(tableColumns, initialDraft?.text ?? "") ?? [], tableColumns.length) : []);
+	const tableRowsRef = useRef(tableRows);
+	const answerTableRef = useRef<AnswerTableHandle>(null);
 	// In a set a numeric answer is kept unchecked: Submit all checks the
 	// set's numeric answers together (owner, 2026-12-08). A challenge keeps
 	// its check on Next — a miss earns a hint and another try.
@@ -588,7 +607,7 @@ function QuestionDockForm({
 	// The learner's transfer channel — thinking, never "a note".
 	const templateText = template ? fillTemplate(template, blankValuesRef.current) : "";
 	const initialThinking = template && templateField === "thinking" ? templateText : initialDraft?.thinking ?? "";
-	const initialText = template && templateField === "answer" ? templateText : initialDraft?.text ?? "";
+	const initialText = template && templateField === "answer" ? templateText : table ? answerTableText(tableColumns, tableRowsRef.current) : initialDraft?.text ?? "";
 	const [thinking, setThinking] = useState(initialThinking);
 	const [other, setOther] = useState(initialDraft?.other ?? "");
 	const [text, setText] = useState(initialText);
@@ -617,6 +636,15 @@ function QuestionDockForm({
 			thinkingTextRef.current = filled;
 			setThinking(filled);
 		}
+	};
+	/** One cell changed: the answer's text follows (ref first, as for dictation). */
+	const setCell = ({ row, column }: AnswerTableCell, value: string) => {
+		const rows = withSpareRow(tableRowsRef.current.map((cells, r) => (r === row ? cells.map((old, c) => (c === column ? value : old)) : cells)), tableColumns.length);
+		tableRowsRef.current = rows;
+		setTableRows(rows);
+		const filled = answerTableText(tableColumns, rows);
+		answerTextRef.current = filled;
+		setText(filled);
 	};
 	/* PASTED IMAGES: the card's one multiline field takes them. On a text
 	 * question that field is "Your answer" (the answer's images: an answer
@@ -654,9 +682,14 @@ function QuestionDockForm({
 				// A templated field takes speech into a box: the focused one,
 				// else the first empty one — as formula text at its caret (the
 				// box's change lands through setBlank, refs first).
+				// An answer table takes it into a cell: the focused one, else the
+				// first empty one.
 				if (template) {
 					const index = templateFillRef.current?.targetIndex() ?? blankValuesRef.current.findIndex((value) => !value.trim());
 					if (index >= 0 && index < blankValuesRef.current.length) templateFillRef.current?.dictate(index, t);
+				} else if (table) {
+					const cell = answerTableRef.current?.targetCell();
+					if (cell && tableRowsRef.current[cell.row]) setCell(cell, joinDictation(tableRowsRef.current[cell.row]![cell.column] ?? "", t));
 				} else if (qd.mode === "text" && !numeric) {
 					const v = joinDictation(answerTextRef.current, t);
 					answerTextRef.current = v;
@@ -667,8 +700,8 @@ function QuestionDockForm({
 					setThinking(v);
 				}
 			},
-			// Deps deliberately partial: setBlank reads refs
-			[qd.mode, numeric, template],
+			// Deps deliberately partial: setBlank and setCell read refs
+			[qd.mode, numeric, template, table, tableColumns],
 		),
 		// Released while a teach check sits unrevealed (owner 2026-10-03):
 		// the reading-thinking field owns dictated speech during the reading.
@@ -911,7 +944,11 @@ function QuestionDockForm({
 	 * button or Ctrl/⌘+M opens a formula row under it; Enter puts the
 	 * formula at the field's caret as $…$, Esc cancels. */
 	const [formulaFor, setFormulaFor] = useState<"answer" | "thinking" | null>(null);
-	const formulaField = () => (formulaFor === "answer" ? answerRef : thinkingRef).current;
+	// In an answer table the formula goes to the cell that asked for it.
+	const formulaCell = useRef<AnswerTableCell | null>(null);
+	const formulaField = () => table
+		? (formulaCell.current && answerTableRef.current?.element(formulaCell.current)) || null
+		: (formulaFor === "answer" ? answerRef : thinkingRef).current;
 	/** Close the row; the formula ("" when cancelled) goes in at the field's caret. */
 	const insertFormula = (formula: string) => {
 		const field = formulaField();
@@ -1458,7 +1495,7 @@ function QuestionDockForm({
 			{/* A challenge's earlier attempts and the check's failure notice:
 			    full width, outside the adaptive layout's measured parts. */}
 			{ladder.mode === "ladder" && (
-				<AnswerAssistStrip attempts={ladder.attempts} letterOf={(index) => displayedOptionLetter(qd.optionOrder, index)}>
+				<AnswerAssistStrip attempts={ladder.attempts} letterOf={(index) => displayedOptionLetter(qd.optionOrder, index)} answerColumns={tableColumns}>
 					{ladder.state.status === "failed" && (
 						<div className="flex flex-wrap items-center gap-x-2 pt-1">
 							{ladder.state.reason === "hint" && <span data-testid="answer-not-correct" className="text-xs font-medium text-error">{dockT.notCorrect}</span>}
@@ -1532,7 +1569,7 @@ function QuestionDockForm({
 					<div className="px-2.5 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 						{qd.mode === "text" && !numeric ? dockT.yourAnswer : dockT.yourThinking}
 					</div>
-					{!template && <DraftImageStrip images={pastedImages.images} onRemove={pastedImages.remove} className="px-2.5 pt-1.5" />}
+					{!template && !table && <DraftImageStrip images={pastedImages.images} onRemove={pastedImages.remove} className="px-2.5 pt-1.5" />}
 					{template ? (
 						<TemplateFill
 							ref={templateFillRef}
@@ -1554,6 +1591,29 @@ function QuestionDockForm({
 								return false;
 							}}
 							className="px-2.5 py-2 text-sm"
+						/>
+					) : table ? (
+						<AnswerTable
+							ref={answerTableRef}
+							columns={tableColumns}
+							rows={tableRows}
+							readOnly={checking}
+							onChange={setCell}
+							onSubmit={primary}
+							onFormula={(cell) => { formulaCell.current = cell; setFormulaFor("answer"); }}
+							onKeyDown={(e) => {
+								if (!isInteractionScopeEligible(e.currentTarget, controller)) return true;
+								// Esc ends dictation, as in the plain field.
+								if (e.key === "Escape" && onEscape) {
+									e.preventDefault();
+									e.stopPropagation();
+									controller?.claimEscape(e);
+									onEscape();
+									return true;
+								}
+								return false;
+							}}
+							className="mx-2.5 mt-1.5 mb-1 rounded-md border border-border/70"
 						/>
 					) : qd.mode === "text" && !numeric ? (
 						<PathInput
@@ -1643,7 +1703,7 @@ function QuestionDockForm({
 							</span>
 						) : (
 							<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
-								{compactionRunning ? dockT.compacting : template ? dockT.hintTemplate : dockT.hintSubmitNewlineFormula(FORMULA_CHORD_LABEL)}
+								{compactionRunning ? dockT.compacting : template ? dockT.hintTemplate : table ? dockT.hintTable(FORMULA_CHORD_LABEL, SUBMIT_CHORD_LABEL) : dockT.hintSubmitNewlineFormula(FORMULA_CHORD_LABEL)}
 							</span>
 						)}
 						{!template && (
@@ -1654,7 +1714,10 @@ function QuestionDockForm({
 								disabled={checking}
 								title={dockT.insertFormula(FORMULA_CHORD_LABEL)}
 								onMouseDown={(e) => e.preventDefault()}
-								onClick={() => setFormulaFor(formulaFor ? null : qd.mode === "text" && !numeric ? "answer" : "thinking")}
+								onClick={() => {
+									if (table && !formulaFor) formulaCell.current = answerTableRef.current?.targetCell() ?? null;
+									setFormulaFor(formulaFor ? null : qd.mode === "text" && !numeric ? "answer" : "thinking");
+								}}
 								className="h-7 gap-1 rounded-[6px] px-2 text-xs text-muted-foreground"
 							>
 								<RadicalIcon className="size-3.5" />

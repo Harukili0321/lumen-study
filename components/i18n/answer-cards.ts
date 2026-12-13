@@ -29,6 +29,9 @@ const en = {
 		dismissed: "skipped",
 	},
 	correctWithHints: (n: number) => `correct · ${n} ${n === 1 ? "hint" : "hints"}`,
+	/** After the correct badge's words: right, but not written out as the question asks. */
+	writeUpIncomplete: "write-up incomplete",
+	badgeSeparator: " · ",
 	notGraded: "Not graded automatically",
 	answeredDontKnow: "Answered “I don't know”.",
 	yourThinking: "Your thinking",
@@ -89,6 +92,8 @@ const zh: AnswerCardStrings = {
 		dismissed: "已跳过",
 	},
 	correctWithHints: (n) => `正确 · 用了 ${n} 个提示`,
+	writeUpIncomplete: "书写待完善",
+	badgeSeparator: " · ",
 	notGraded: "未自动批改",
 	answeredDontKnow: "回答了「我不知道」。",
 	yourThinking: "我的思路",

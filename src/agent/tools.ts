@@ -14,6 +14,7 @@ import {
 	quizInputProblems,
 } from "../core/question-core.ts";
 import { thinkingTemplateProblems } from "../core/thinking-template.ts";
+import { answerColumnsProblems } from "../core/answer-table.ts";
 import { bareMathProblems } from "../core/bare-math.ts";
 import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
 import type { JobRecord } from "../core/contracts.ts";
@@ -206,7 +207,9 @@ function explainDescription(name: "explain" | "recall", nodeId: boolean, numeric
 		name +
 		" always has one. THE COMMITMENT RULE: " +
 		"correctAnswer is the FULL correct answer in your own words, reasoning included, COMMITTED before he ever " +
-		"sees the question. When his answer returns, grade it strictly against the commitment — never revise it " +
+		"sees the question. When his answer returns, grade its substance against the commitment: every result the " +
+		"question asks for must be there and right, and such an answer stays right when its notation, layout or " +
+		"written-out detail is not what the question asks — name what its write-up lacks. Never revise the commitment " +
 		"after seeing his words. He sees the committed answer on submit (a challenge: when it ends). " +
 		(nodeId
 			? "Set `nodeId` (required) to the plan node this question is about — validated at call time against the session's plan map. "
@@ -254,7 +257,7 @@ export function teachExplainToolFor(
 		prepareArguments: prepareQuestionArguments,
 		executionMode: "sequential",
 		execute: async (_toolCallId, input) => {
-			const problems = [...explainInputProblems(input), ...thinkingTemplateProblems(input), ...questionMathProblems(input)];
+			const problems = [...explainInputProblems(input), ...thinkingTemplateProblems(input), ...answerColumnsProblems(input), ...questionMathProblems(input)];
 			const nodeIdProblemText = nodeIdProblem(ctx, input.nodeId);
 			if (nodeIdProblemText) problems.push(nodeIdProblemText);
 			if (problems.length > 0) return invalidInputResult("explain", problems);

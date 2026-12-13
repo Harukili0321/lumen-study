@@ -234,8 +234,14 @@ describe("hint: the prompt and the leak guard", () => {
 
 	it("the grade prompt is the grading rules, then the hint rules verbatim without the hint call's submit line", () => {
 		const text = composeGradeInstructions();
-		assert.match(text, /^You grade one learner answer against the teacher's committed answer\. `correct` is strict\./);
+		assert.match(text, /^You grade one learner answer against the teacher's committed answer\. Numeric: the value must equal the committed final answer/);
 		assert.match(text, /a missing unit is fine only when the problem states the unit/);
+		// A free answer is graded on substance: what the question asks for must be right; how it is written down is not a miss.
+		assert.match(text, /Free answer: `correct` is about substance\. Every result the question asks for must be there and right/);
+		assert.match(text, /nothing he wrote may contradict the committed answer; a missing or wrong result is not correct/);
+		assert.match(text, /How he wrote it down does not make it wrong/);
+		assert.match(text, /set `writeUpIncomplete` and say in the feedback what to write out next time/);
+		assert.equal(/`correct` is strict|partial is not correct/.test(text), false);
 		assert.match(text, /Hint rules:\n\nYou give ONE minimal hint/);
 		assert.match(text, /Never repeat an earlier hint/);
 		assert.equal(text.includes("submit_hint"), false);
@@ -279,6 +285,8 @@ const FREE_CHALLENGE = { type: "challenge", nodeId: "n1", question: "Why does it
 const MC_CHALLENGE = { ...QUIZ, type: "challenge" };
 const graded = (correct: boolean, feedback: string, hint?: string): FauxResponseStep => () =>
 	fauxAssistantMessage([fauxToolCall("submit_grade", { correct, feedback, ...(hint ? { hint } : {}) }, { id: "g" })], { stopReason: "toolUse" });
+const gradedWith = (fields: { correct: boolean; feedback: string; hint?: string; writeUpIncomplete?: boolean }): FauxResponseStep => () =>
+	fauxAssistantMessage([fauxToolCall("submit_grade", fields, { id: "g" })], { stopReason: "toolUse" });
 const grade = (answer: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ op: "grade" as const, requestId: `g${Math.random()}`, toolCallId: "q1", answer, ...extra });
 const posed = (tool: string, input: unknown) => chatWith([...teachPrelude(), assistant("a1", [[tool, input, "q1"]], POSED)]);
 const contextText = (h: Harness, i: number) => JSON.stringify(h.contexts[i]);
@@ -377,6 +385,52 @@ describe("grade: a free-answer or numeric challenge", () => {
 			["Air.", "Compare the amplitude of one swing to the next."],
 		]);
 		assert.equal(sent.graderFeedback, "The answer is that damping removes energy each cycle.");
+	});
+
+	it("right in substance but not written out as asked: correct, the challenge ends, the mark and the sentence reach the card and the teacher", async () => {
+		const chatId = posed("explain", FREE_CHALLENGE);
+		const h = harness([
+			graded(false, "It names a cause but not the mechanism.", "Ask yourself where the energy goes each swing."),
+			gradedWith({ correct: true, feedback: "Right: damping takes the energy; next time say it is lost every cycle.", writeUpIncomplete: true }),
+		]);
+		const miss = await body(await h.service.grade(chatId, grade({ text: "Friction." })));
+		assert.deepEqual([miss.correct, miss.final, miss.entry.attempt, "writeUpIncomplete" in miss], [false, false, true, false], "a wrong answer is still an attempt with its hint");
+		assert.equal(miss.entry.hint, "Ask yourself where the energy goes each swing.");
+		const once = grade({ text: "Damping takes the energy." });
+		const outcome = await body(await h.service.grade(chatId, once));
+		assert.deepEqual([outcome.correct, outcome.final, outcome.writeUpIncomplete], [true, true, true]);
+		assert.deepEqual(await body(await h.service.grade(chatId, once)), outcome, "a repeated request returns the same outcome, mark included");
+		assert.equal(h.calls(), 2);
+		assert.equal(outcome.entry.attempt, undefined);
+		assert.deepEqual(outcome.entry.grade, { correct: true, feedback: "Right: damping takes the energy; next time say it is lost every cycle.", writeUpIncomplete: true });
+		const record = chatStore.getChat(chatId)!;
+		const [result] = inputAppends(record, { type: "answer", toolCallId: "q1", answer: { kind: "explain", questionText: FREE_CHALLENGE.question, dontKnow: false, answers: [], text: "Damping takes the energy.", answeredAt: "t" } });
+		const details = (result as unknown as { details: { correct?: boolean; assist?: { grade?: unknown; attempts?: unknown[] } } }).details;
+		assert.equal(details.correct, true);
+		assert.deepEqual(details.assist?.grade, { correct: true, feedback: "Right: damping takes the energy; next time say it is lost every cycle.", model: "faux:model", writeUpIncomplete: true });
+		assert.equal(details.assist?.attempts?.length, 1);
+		const sent = JSON.parse(((result as { content: Array<{ text: string }> }).content)[0]!.text);
+		assert.equal(sent.correct, true);
+		assert.equal(sent.writeUpIncomplete, true);
+		assert.equal(sent.graderFeedback, "Right: damping takes the energy; next time say it is lost every cycle.");
+	});
+
+	it("the write-up mark belongs to a correct free answer: dropped from a wrong verdict, a numeric answer, and a rewrite that adds it", async () => {
+		const wrong = posed("explain", FREE_CHALLENGE);
+		const missed = await body(await harness([gradedWith({ correct: false, feedback: "The mechanism is missing.", hint: "Where does the energy go?", writeUpIncomplete: true })]).service.grade(wrong, grade({ text: "Friction." })));
+		assert.equal(missed.correct, false);
+		assert.equal("writeUpIncomplete" in missed, false);
+		assert.deepEqual(missed.entry.grade, { correct: false, feedback: "The mechanism is missing." });
+		const numeric = posed("explain", NUMERIC);
+		const value = await body(await harness([gradedWith({ correct: true, feedback: "Within 1% of the value.", writeUpIncomplete: true })]).service.grade(numeric, grade({ text: "1.7 V" })));
+		assert.equal("writeUpIncomplete" in value, false);
+		assert.deepEqual(value.entry.grade, { correct: true, feedback: "Within 1% of the value." });
+		// The first submission fixes the verdict and its mark; an empty sentence sends it back once.
+		const rewritten = posed("explain", FREE_CHALLENGE);
+		const h = harness([gradedWith({ correct: true, feedback: "" }), gradedWith({ correct: true, feedback: "Right.", writeUpIncomplete: true })]);
+		const second = await body(await h.service.grade(rewritten, grade({ text: "Damping removes energy each cycle." })));
+		assert.equal(h.calls(), 2);
+		assert.deepEqual(second.entry.grade, { correct: true, feedback: "Right." });
 	});
 
 	it("a leaking hint goes back once; the first verdict stands even if the rewrite flips it", async () => {

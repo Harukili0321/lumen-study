@@ -189,6 +189,8 @@ export const MathField = forwardRef<MathFieldHandle, {
 
 /** The insert-formula chord: Ctrl+M (⌘M on a Mac). */
 export const FORMULA_CHORD_LABEL = IS_MAC ? "⌘M" : "Ctrl+M";
+/** Submit from a field whose plain Enter means something else (the answer table): Ctrl+Enter (⌘↵ on a Mac). */
+export const SUBMIT_CHORD_LABEL = IS_MAC ? "⌘↵" : "Ctrl+↵";
 export function formulaChord(event: { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): boolean {
 	const mod = IS_MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 	return mod && !event.altKey && !event.shiftKey && (event.key.toLowerCase() === "m" || event.code === "KeyM");

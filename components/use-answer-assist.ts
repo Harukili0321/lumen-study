@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
-	assistDockNext, CHALLENGE_MAX_HINTS, challengeAttempts, finalGradeEntry,
+	assistDockNext, CHALLENGE_MAX_HINTS, challengeAttempts, finalGradeEntry, savedGrade,
 	type AnswerAssist, type AnswerRequest, type AssistDockEvent, type AssistDockState, type AssistMode,
 	type ChallengeAttempt, type GradeAnswer, type GradeOutcome, type QuestionAssistEntry,
 } from "@/src/core";
@@ -88,7 +88,7 @@ export function useAnswerAssist(opts: {
 		if (typed) {
 			const saved = finalGradeEntry(helper.entries, toolCallId, undefined, request.text);
 			if (saved?.grade) {
-				handlers.submit({ grade: { correct: saved.grade.correct, feedback: saved.grade.feedback, ...(saved.model ? { model: saved.model } : {}) } });
+				handlers.submit({ grade: savedGrade(saved.grade, saved.model) });
 				return;
 			}
 		}

@@ -153,6 +153,7 @@ export function createQuestionAssistService(deps: QuestionAssistDeps): QuestionA
 		...(entry.grade?.feedback ? { feedback: entry.grade.feedback } : {}),
 		final: entry.attempt !== true,
 		...(entry.model ? { model: entry.model } : {}),
+		...(entry.grade?.correct === true && entry.grade.writeUpIncomplete === true ? { writeUpIncomplete: true as const } : {}),
 		entry,
 	});
 	const notPending = (target: { ok: false; code: string; error: string }) =>
@@ -250,7 +251,9 @@ export function createQuestionAssistService(deps: QuestionAssistDeps): QuestionA
 				console.error(`[chat ${chatId}] grade failed:`, error);
 				return refuse(502, "The answer could not be checked.");
 			}
-			const graded = { correct: result.correct, feedback: result.feedback };
+			// The write-up mark belongs to a correct free answer; a numeric answer is one value.
+			const writeUpIncomplete = result.correct && result.writeUpIncomplete === true && target.input.format !== "numeric";
+			const graded = { correct: result.correct, feedback: result.feedback, ...(writeUpIncomplete ? { writeUpIncomplete: true as const } : {}) };
 			if (result.correct || step.finalIfWrong) {
 				const entry = persist({ model: engine.modelId, answer, grade: graded });
 				return entry instanceof Response ? entry : Response.json(outcomeOf(entry));

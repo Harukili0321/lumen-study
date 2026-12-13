@@ -1612,6 +1612,7 @@ export interface QuestionAssistEntry {
     grade?: {
         correct: boolean;
         feedback: string;
+        writeUpIncomplete?: true;
     };
     attempt?: true;
 }
@@ -1638,6 +1639,7 @@ export interface QuestionAssistEntry {
 - [grade](#questionassistentry-grade)
 - [grade.correct](#questionassistentry-gradecorrect)
 - [grade.feedback](#questionassistentry-gradefeedback)
+- [grade.writeUpIncomplete](#questionassistentry-gradewriteupincomplete)
 - [attempt](#questionassistentry-attempt)
 
 ### QuestionAssistEntry id
@@ -1756,12 +1758,15 @@ answer?: QuestionAssistAnswer;
 ### QuestionAssistEntry grade
 
 `op: "grade"`: the verdict. `feedback` is the grader's one sentence on
-a typed answer (empty for a multiple-choice answer).
+a typed answer (empty for a multiple-choice answer). `writeUpIncomplete`:
+a correct free answer that was not written out the way the question asks
+(the feedback names what was missing).
 
 ```ts
 grade?: {
     correct: boolean;
     feedback: string;
+    writeUpIncomplete?: true;
 };
 ```
 
@@ -1775,6 +1780,12 @@ correct: boolean;
 
 ```ts
 feedback: string;
+```
+
+### QuestionAssistEntry grade.writeUpIncomplete
+
+```ts
+writeUpIncomplete?: true;
 ```
 
 ### QuestionAssistEntry attempt

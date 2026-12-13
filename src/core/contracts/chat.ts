@@ -276,8 +276,10 @@ export interface QuestionAssistEntry {
 	/** `op: "grade"`: the answer that was checked. */
 	answer?: QuestionAssistAnswer;
 	/** `op: "grade"`: the verdict. `feedback` is the grader's one sentence on
-	 * a typed answer (empty for a multiple-choice answer). */
-	grade?: { correct: boolean; feedback: string };
+	 * a typed answer (empty for a multiple-choice answer). `writeUpIncomplete`:
+	 * a correct free answer that was not written out the way the question asks
+	 * (the feedback names what was missing). */
+	grade?: { correct: boolean; feedback: string; writeUpIncomplete?: true };
 	/** Challenge only: `answer` was wrong and the challenge went on, so this is
 	 * one of his earlier attempts. Absent on the answer that ended it. */
 	attempt?: true;
@@ -317,8 +319,9 @@ export interface AnswerAssist {
 	/** Challenge: he ended it with Show answer. */
 	gaveUp?: true;
 	/** A typed answer graded by the helper (numeric, or a free-answer
-	 * challenge), or `error` when it went ungraded and the teacher grades it. */
-	grade?: { correct: boolean; feedback: string; model?: string } | { error: string };
+	 * challenge), or `error` when it went ungraded and the teacher grades it.
+	 * `writeUpIncomplete`: correct, but not written out the way the question asks. */
+	grade?: { correct: boolean; feedback: string; model?: string; writeUpIncomplete?: true } | { error: string };
 }
 
 /** A hint the learner used on a question, as it travels with his answer. */
