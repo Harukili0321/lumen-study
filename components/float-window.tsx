@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { floatViewport, type FloatViewport } from "@/components/float-viewport";
@@ -18,6 +18,11 @@ import {
  * Drag the title bar to move it, any edge or corner to resize it; the frame
  * is remembered on this device under `frameKey`. ‹ › step through the
  * owner's items; × (or Esc inside it) closes it.
+ *
+ * Two can be open at once. The one opened, clicked or focused last is in
+ * front (owner, 2026-12-15: "点图窗口时把它提到前面"). FloatWindowLayer keeps
+ * that order among the windows only: to the rest of the page they stay one
+ * layer.
  *
  * Test ids derive from `testId`: the window itself, `-titlebar`, `-previous`,
  * `-position`, `-next`, `-controls`, `-close`.
@@ -38,6 +43,28 @@ const RESIZE_HANDLES: { edge: FigureWindowResizeEdge; className: string }[] = [
 ];
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+// ─── Which window is in front ───────────────────────────────────────────────
+
+const BASE_Z_INDEX = 50;
+let frontWindow: string | null = null;
+const frontListeners = new Set<() => void>();
+function raiseWindow(id: string) {
+	if (frontWindow === id) return;
+	frontWindow = id;
+	for (const listener of frontListeners) listener();
+}
+function subscribeFront(listener: () => void) {
+	frontListeners.add(listener);
+	return () => { frontListeners.delete(listener); };
+}
+
+/** The floating windows' layer: their front-to-back order stays inside it,
+ *  so a raised window never climbs over the session's full-screen views or
+ *  the app's dialogs. It takes no clicks itself. */
+export function FloatWindowLayer({ children }: { children: ReactNode }) {
+	return <div data-testid="float-window-layer" className="pointer-events-none fixed inset-0" style={{ zIndex: BASE_Z_INDEX }}>{children}</div>;
+}
 
 function storeFrame(key: string, frame: FigureWindowFrame | null) {
 	if (!frame) return;
@@ -86,6 +113,13 @@ export function FloatWindow({ testId, label, frameKey, defaultFrame, onClose, cl
 	children: ReactNode;
 }) {
 	const layers = useOptionalInteractionLayers();
+	// In front once opened, and again when clicked or focused.
+	const id = useId();
+	const inFront = useSyncExternalStore(subscribeFront, () => frontWindow === id, () => false);
+	useEffect(() => {
+		raiseWindow(id);
+		return () => { if (frontWindow === id) frontWindow = null; };
+	}, [id]);
 	const [frame, setFrame] = useState<FigureWindowFrame | null>(null);
 	const frameRef = useRef(frame);
 	frameRef.current = frame;
@@ -158,8 +192,11 @@ export function FloatWindow({ testId, label, frameKey, defaultFrame, onClose, cl
 			aria-label={label}
 			data-testid={testId}
 			{...attributes}
-			style={{ position: "fixed", zIndex: 50, ...style }}
-			className={`lh-no-drag flex flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-xl${className ? ` ${className}` : ""}`}
+			data-front={inFront ? "" : undefined}
+			style={{ position: "fixed", zIndex: BASE_Z_INDEX + (inFront ? 1 : 0), ...style }}
+			onPointerDownCapture={() => raiseWindow(id)}
+			onFocusCapture={() => raiseWindow(id)}
+			className={`lh-no-drag pointer-events-auto flex flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-xl${className ? ` ${className}` : ""}`}
 			onKeyDown={(event) => {
 				if (event.key !== "Escape" || event.defaultPrevented) return;
 				// Claimed: the same Esc must not also fold the dock or stop a turn.

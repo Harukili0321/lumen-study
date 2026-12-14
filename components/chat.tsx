@@ -141,6 +141,7 @@ import { outlineKeyOfPart, sessionOutline, type OutlineSideEntry, type OutlineTa
 import { FigureWindowContext, diagramLanguages, useFigureWindowState } from "@/components/figure-window-context";
 import { FigureWindow } from "@/components/figure-window";
 import { QuestionWindow } from "@/components/question-window";
+import { FloatWindowLayer } from "@/components/float-window";
 import { newForkKey, useForks } from "@/components/use-forks";
 import { PdfReaderContext, usePdfReaderState } from "@/components/pdf-reader/pdf-reader-context";
 import { PdfReaderDock, type PdfAskSpot, type PdfPinMark } from "@/components/pdf-reader/pdf-reader-panel";
@@ -3197,10 +3198,12 @@ ${draft}` : item.text);
 
 				{/* The figure window floats over the session; the full-screen
 				    focuses below cover it. */}
-				<FigureWindow api={figureWindow} areaRef={sessionFindScopeRef} />
-				{/* The question window: an answered question a reference link
-				    opened. After the figure window, so it opens above it. */}
-				<QuestionWindow />
+				<FloatWindowLayer>
+					<FigureWindow api={figureWindow} areaRef={sessionFindScopeRef} />
+					{/* The question window: an answered question a reference link
+					    opened. The window opened or clicked last is in front. */}
+					<QuestionWindow />
+				</FloatWindowLayer>
 
 				{/* The session-scoped focuses (chrome-melt wave, 2026-09-19): mounted
 				    INSIDE the session area — absolute inset-0 siblings of the scroller,

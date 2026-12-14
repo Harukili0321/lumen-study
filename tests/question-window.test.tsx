@@ -19,6 +19,7 @@ import { buildAnswer, normalizeOptions, resolveCorrect, type QuestionData } from
 import { ToolContentResponse } from "../components/ai-elements/message.tsx";
 import { QUESTION_WINDOW_HEIGHT, QUESTION_WINDOW_WIDTH, QuestionWindowContext, defaultQuestionWindowFrame, type QuestionWindowApi } from "../components/question-window-context.tsx";
 import { QuestionWindow } from "../components/question-window.tsx";
+import { FloatWindow, FloatWindowLayer } from "../components/float-window.tsx";
 import { TranscriptRefsProvider, TranscriptText, questionWindowItems, resolveTranscriptRefs } from "../components/transcript-refs.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
 
@@ -125,6 +126,37 @@ describe("question content", () => {
 		);
 		assert.doesNotMatch(html, /transcript-ref-chip|href=/);
 		assert.match(html, /a missing one/);
+	});
+});
+
+describe("two floating windows", () => {
+	const shell = (testId: string) => (
+		<FloatWindow testId={testId} label={testId} frameKey={`test:${testId}`} defaultFrame={() => ({ x: 10, y: 10, width: 300, height: 200 })}
+			onClose={() => {}} closeLabel="Close" closeTitle="Close" heading={<span>{testId}</span>}>
+			<button type="button" data-testid={`${testId}-inside`}>inside</button>
+		</FloatWindow>
+	);
+
+	it("puts the one opened, clicked or focused last in front, inside one layer", async () => {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const root = createRoot(host);
+		try {
+			await act(async () => { root.render(<FloatWindowLayer>{shell("first")}</FloatWindowLayer>); });
+			await act(async () => { root.render(<FloatWindowLayer>{shell("first")}{shell("second")}</FloatWindowLayer>); });
+			const front = () => [...host.querySelectorAll("[data-front]")].map((el) => el.getAttribute("data-testid"));
+			const z = (testId: string) => (host.querySelector(`[data-testid="${testId}"]`) as HTMLElement).style.zIndex;
+			assert.deepEqual(front(), ["second"], "the window opened last");
+			await act(async () => { host.querySelector('[data-testid="first-inside"]')!.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true })); });
+			assert.deepEqual(front(), ["first"], "a click anywhere in a window raises it");
+			assert.deepEqual([z("first"), z("second")], ["51", "50"]);
+			await act(async () => { host.querySelector('[data-testid="second-inside"]')!.dispatchEvent(new dom.window.Event("focusin", { bubbles: true })); });
+			assert.deepEqual(front(), ["second"], "so does focus moving into it");
+			assert.equal((host.querySelector('[data-testid="float-window-layer"]') as HTMLElement).style.zIndex, "50", "the layer keeps one place on the page");
+		} finally {
+			await act(async () => { root.unmount(); });
+			host.remove();
+		}
 	});
 });
 
