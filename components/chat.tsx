@@ -163,7 +163,7 @@ import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
 import { createPluginSessionActionContext, type PluginSessionViewInput } from "@/src/core";
 import type { SessionInputViewReader, SessionViewTargets, NativeQuestionViewState, ViewReaderRef } from "./session-view-readers";
 import type { CacheExpiryStats, JobRecord, Phase3, QuestionAnswerData, QuestionFormDraft, TurnUsage, SessionPricing } from "@/src/core";
-import { historyRowIds, isSubagentSteer, newestLearnerTurnFrom } from "./transcript-rows";
+import { isSubagentSteer, newestLearnerTurnFrom } from "./transcript-rows";
 import { useProgressiveTranscript } from "./progressive-transcript";
 import { PhaseChip, PhaseDivider } from "@/components/phase-divider";
 import {
@@ -464,9 +464,6 @@ export function Chat({
 	const scrollContextRef = useRef<StickToBottomContext | null>(null);
 	const sourceTextParts = useMemo(() => firstSourceTextParts(messages), [messages]);
 	const newestTurnFrom = newestLearnerTurnFrom(messages);
-	// The rows contained off screen: those already history when the session
-	// opened, never a row shown live (transcript-rows.ts historyRowIds).
-	const [containedRows] = useState(() => historyRowIds(messages));
 	// Older rows mount in the background after a switch; the newest learner
 	// turn is always mounted, even if the record changed since.
 	const transcript = useProgressiveTranscript(newestTurnFrom);
@@ -2813,7 +2810,7 @@ ${draft}` : item.text);
 										    learner-authored text ($ stays $, no surprises). */
 										<div
 											data-testid="user-message"
-											data-older-transcript-row={mi < newestTurnFrom && containedRows.has(m.id) ? "" : undefined}
+											data-transcript-row="" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
 											className="my-3 ml-auto w-fit max-w-[85%] rounded-2xl bg-card px-4 py-2.5"
 										>
 											<div className="lh-prose whitespace-pre-wrap break-words text-foreground">
@@ -2822,7 +2819,7 @@ ${draft}` : item.text);
 												<SubmittedImages images={m.parts.filter((part) => part.type === "image").map(part => ({ type: "image" as const, data: part.data as string, mimeType: part.mimeType as string }))} />
 											</div>
 									) : (
-									<Message from="assistant" className="max-w-full" data-outline-message={m.id} data-older-transcript-row={mi < newestTurnFrom && containedRows.has(m.id) ? "" : undefined}>
+									<Message from="assistant" className="max-w-full" data-outline-message={m.id} data-transcript-row="" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
 									<MessageContent className="w-full">
 											{/* Turn groups (owner, 2026-12-05): runs of working rows (tools,
 											    thinking, retries, the plan, the assessment, answered questions,

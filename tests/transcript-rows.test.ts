@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
-import { historyRowIds, isSubagentSteer, newestLearnerTurnFrom } from "../components/transcript-rows.ts";
+import { isSubagentSteer, newestLearnerTurnFrom } from "../components/transcript-rows.ts";
 import { newGraphContextMessage, newUserMessage, type LhMarkerMessage } from "../src/core/native-messages.ts";
 import { projectView, type LhViewMessage } from "../src/core/view.ts";
 
@@ -38,12 +39,14 @@ test("learner text and image-only rows start turns; projected data-only rows do 
 	assert.equal(newestLearnerTurnFrom([answer, ...projectView([context])]), -1);
 });
 
-test("only the rows before the newest learner turn at opening are history; a session with one turn has none", () => {
-	const earlier = newUserMessage("Earlier question.");
-	const rows = [...projectView([earlier]), answer, ...projectView([learner]), { ...answer, id: "answer-2" }];
-	assert.deepEqual([...historyRowIds(rows)], [earlier.id, "answer"]);
-	assert.equal(historyRowIds(rows.slice(2)).size, 0);
-	assert.equal(historyRowIds([answer]).size, 0, "no learner turn yet");
-	// A row without an id cannot be told apart later: it is never contained.
-	assert.deepEqual([...historyRowIds([{ ...answer, id: "" }, ...rows])], [earlier.id, "answer"]);
+test("every row declares the height estimate; only an older row is contained", () => {
+	// Declared from the first paint, the estimate makes Chromium remember the
+	// row's real height, so containing the row later does not change it.
+	const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+	const chat = fs.readFileSync(new URL("../components/chat.tsx", import.meta.url), "utf8");
+	assert.match(css, /\[data-transcript-row\] \{\s*contain-intrinsic-block-size: auto 800px;\s*\}/);
+	assert.match(css, /\[data-older-transcript-row\] \{\s*content-visibility: auto;\s*\}/);
+	const contained = chat.match(/data-older-transcript-row=/g) ?? [];
+	assert.equal(contained.length, 2, "the learner row and the teacher row");
+	assert.equal((chat.match(/data-transcript-row="" data-older-transcript-row=\{mi < newestTurnFrom \? "" : undefined\}/g) ?? []).length, contained.length);
 });
