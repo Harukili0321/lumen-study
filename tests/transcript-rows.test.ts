@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSubagentSteer, newestLearnerTurnFrom } from "../components/transcript-rows.ts";
+import { historyRowIds, isSubagentSteer, newestLearnerTurnFrom } from "../components/transcript-rows.ts";
 import { newGraphContextMessage, newUserMessage, type LhMarkerMessage } from "../src/core/native-messages.ts";
 import { projectView, type LhViewMessage } from "../src/core/view.ts";
 
@@ -36,4 +36,14 @@ test("learner text and image-only rows start turns; projected data-only rows do 
 	assert.equal(newestLearnerTurnFrom(rows.slice(0, 1)), 0);
 	assert.equal(newestLearnerTurnFrom(rows), 1);
 	assert.equal(newestLearnerTurnFrom([answer, ...projectView([context])]), -1);
+});
+
+test("only the rows before the newest learner turn at opening are history; a session with one turn has none", () => {
+	const earlier = newUserMessage("Earlier question.");
+	const rows = [...projectView([earlier]), answer, ...projectView([learner]), { ...answer, id: "answer-2" }];
+	assert.deepEqual([...historyRowIds(rows)], [earlier.id, "answer"]);
+	assert.equal(historyRowIds(rows.slice(2)).size, 0);
+	assert.equal(historyRowIds([answer]).size, 0, "no learner turn yet");
+	// A row without an id cannot be told apart later: it is never contained.
+	assert.deepEqual([...historyRowIds([{ ...answer, id: "" }, ...rows])], [earlier.id, "answer"]);
 });

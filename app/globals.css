@@ -1615,7 +1615,9 @@ body {
 }
 
 /* Preview estimate: Chromium remembers the measured height once a row is
-   shown. Don't contain the newest turn or the question dock. */
+   shown. Don't contain the newest turn or the question dock, nor any row
+   shown live in this view (transcript-rows.ts historyRowIds): containment
+   switched on later swaps an off-screen row's height for the estimate. */
 [data-older-transcript-row] {
 	content-visibility: auto;
 	contain-intrinsic-block-size: auto 800px;
