@@ -1,7 +1,7 @@
 /** Read-only provenance for historical question cards. Never persist this
  * projection: answer identities, ordering, grading, and learner text remain
  * the recorded facts; only model-authored display text comes from the call. */
-import { displayedOptionLetter, normalizeOptions, optionLetterAt, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
+import { displayedOptionLetter, normalizeOptions, optionLetterAt, optionWhys, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
 import { parseAskInput, parseExplainInput, parseQuizInput } from "./tool-parts.ts";
 import { repairMathForDisplay } from "./math-delims.ts";
 
@@ -84,9 +84,35 @@ export function answerForPresentation(answer: QuestionAnswerData, input: unknown
 		const oi = original.findIndex((_, i) => !used.has(i));
 		bindings.set(si, oi);
 	}
+	// A quiz option's own explanation rides its option, so it follows the
+	// order the card showed. An option the call cannot be matched to has none.
+	const whys = quiz ? optionWhys(quiz.options) : undefined;
 	projected.options = saved.map((option, si) => {
 		const oi = bindings.get(si);
-		return oi === undefined ? option : { ...option, label: original[oi]!.label };
+		if (oi === undefined) return option;
+		const why = whys?.get(original[oi]!.value);
+		return { ...option, label: original[oi]!.label, ...(why ? { why } : {}) };
 	});
 	return projected;
+}
+
+export interface OptionReason { index: number; label: string; correct: boolean; why: string }
+
+/** A quiz's per-option explanations in the order its card showed the
+ *  options: one row per option that has one. `shown` is the answer as
+ *  answerForPresentation returns it. */
+export function optionReasons(shown: QuestionAnswerData): OptionReason[] {
+	if (shown.kind !== "quiz" || shown.dismissed || shown.aside) return [];
+	const correct = new Set(shown.correctIndices ?? []);
+	return (shown.options ?? []).flatMap((option) => option.why
+		? [{ index: option.index, label: option.label, correct: correct.has(option.index), why: option.why }] : []);
+}
+
+/** The explanation with the per-option explanations under it, as one
+ *  markdown text: for the places that keep a question's explanation as text
+ *  (the mistakes book and what it exports). */
+export function explanationWithReasons(shown: QuestionAnswerData): string | undefined {
+	const hang = (text: string) => text.trim().replace(/\n/g, "\n  ");
+	const list = optionReasons(shown).map((reason) => `- ${reason.correct ? "✓" : "✗"} ${hang(reason.label)}\n\n  ${hang(reason.why)}`).join("\n");
+	return [shown.explanation?.trim(), list].filter(Boolean).join("\n\n") || undefined;
 }

@@ -42,7 +42,7 @@ import {
 import { activeCompactionOf, keptIndexFor } from "./compaction.ts";
 import { citationsToReadableText, collectCitations } from "./citations.ts";
 import { messageMarkdown } from "./session-markdown.ts";
-import { answeredOptionLetters } from "./answer-presentation.ts";
+import { answeredOptionLetters, answerForPresentation, optionReasons } from "./answer-presentation.ts";
 import { displayedOptionLetter, questionDisplayOptions, type QuestionAnswerData } from "./question-core.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
 import { parseQuestionInput } from "./tool-parts.ts";
@@ -491,6 +491,14 @@ function answeredQuestionMarkdown(result: ToolResultMessage, input: Record<strin
 	const thinking = answer.thinking ?? answer.note;
 	if (typeof thinking === "string" && thinking.trim()) lines.push(`*The learner's notes:* ${thinking.trim()}`);
 	if (answer.explanation) lines.push(`**Explanation shown to the learner:** ${answer.explanation}`);
+	const reasons = optionReasons(answerForPresentation(answer, input));
+	if (reasons.length > 0) {
+		const letters = answeredOptionLetters(answer, input);
+		lines.push(`**Explanation of each option, shown to the learner:**\n${reasons.map((reason) => {
+			const letter = letters.get(reason.index);
+			return `- ${letter ? `${letter}. ` : ""}${reason.label} *(${reason.correct ? "correct" : "incorrect"})*: ${reason.why}`;
+		}).join("\n")}`);
+	}
 	if (answer.committed) lines.push(`**The teacher's committed answer, shown to the learner:** ${answer.committed}`);
 	return lines.join("\n\n");
 }

@@ -17,7 +17,7 @@ import { MathPathText } from "@/components/math-field";
 import { cn } from "@/lib/utils";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import type { QuestionAnswerData, QuestionHintSnapshot } from "@/src/core";
-import { answerColumnsOf, answeredOptionLetters, answerForPresentation, parseAskInput, parseExplainInput, parseQuizInput, unansweredOptions } from "@/src/core";
+import { answerColumnsOf, answeredOptionLetters, answerForPresentation, optionReasons, parseAskInput, parseExplainInput, parseQuizInput, unansweredOptions } from "@/src/core";
 import { AnswerAssistStrip, GraderFeedback } from "@/components/answer-assist-strip";
 import { useAppearance } from "@/components/settings/appearance";
 import { questionCardLabel, questionCardStandIn } from "@/components/question-dock";
@@ -143,6 +143,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 			: <>“<MathPathText text={text} />”</>;
 	const source = sourceMark(sourceMessageId);
 	const optionLetters = answeredOptionLetters(savedAnswer, input);
+	const reasons = optionReasons(answer);
 	const [whyOpen, setWhyOpen] = useDisclosure("why"); // the tucked explanation (predictions, owner 2026-10-03)
 	// Just submitted: the grading animates once (owner, 2026-12-05).
 	const [fresh] = useState(() => isAnswerFresh(toolCallId));
@@ -514,6 +515,31 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 							{/* Keep the first paragraph beside the label, not every paragraph:
 							   later paragraphs must retain their recovered document structure. */}
 							<span {...source}><ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:first-child]:inline [&>p:first-child]:m-0">{answer.explanation}</ToolContentResponse></span>
+							{/* Each option's own explanation (owner, 2026-12-15), in the order
+							    the options stand above: the teacher's order is not the card's,
+							    a quiz's options are shuffled. */}
+							{reasons.length > 0 && (
+								<ul data-testid="option-reasons" className="mt-2.5 flex list-none flex-col gap-2.5 p-0">
+									{reasons.map((reason) => {
+										const letter = optionLetters.get(reason.index);
+										return (
+											<li key={reason.index} data-testid="option-reason" data-reason-mark={reason.correct ? "check" : "x"} className="flex items-start gap-2.5">
+												<span className={cn("flex h-[1lh] shrink-0 items-center", reason.correct ? "text-success" : "text-error")}>
+													<GlyphMark kind={reason.correct ? "check" : "x"} className="size-3.5" />
+													<span className="sr-only">{reason.correct ? t.verdict.correct : t.verdict.incorrect}</span>
+												</span>
+												<div className="min-w-0 flex-1" {...source}>
+													<div className="flex items-baseline gap-2 font-medium text-foreground">
+														{letter && <span className="shrink-0 font-semibold text-foreground/65">{letter}</span>}
+														<ToolContentResponse className="[font-size:inherit]! [line-height:inherit]!">{reason.label}</ToolContentResponse>
+													</div>
+													<ToolContentResponse className="[font-size:inherit]! [line-height:inherit]!">{reason.why}</ToolContentResponse>
+												</div>
+											</li>
+										);
+									})}
+								</ul>
+							)}
 						</div>
 					)}
 				</div>
