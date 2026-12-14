@@ -46,6 +46,9 @@ const en = {
 	verdictCount: (n: number, word: string) => `${n} ${word}`,
 	listSeparator: ", ",
 	setRow: (index: number, word: string | null) => `Question ${index}${word ? `: ${word}` : ""}`,
+	/** An ask question's line: it has no verdict, only his answer. */
+	answered: "answered",
+	setAnswerLead: "— ",
 
 	// The practice cards.
 	problem: "Problem",
@@ -107,6 +110,8 @@ const zh: AnswerCardStrings = {
 	verdictCount: (n, word) => `${n} 题${word}`,
 	listSeparator: "，",
 	setRow: (index, word) => `第 ${index} 题${word ? `：${word}` : ""}`,
+	answered: "已回答",
+	setAnswerLead: "— ",
 
 	problem: "题目",
 	problemDismissed: "题目已跳过。",

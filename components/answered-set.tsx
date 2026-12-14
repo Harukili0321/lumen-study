@@ -76,12 +76,20 @@ function SetRow({ member }: { member: AnsweredSetMember }) {
 		return () => clearTimeout(timer);
 	}, [fresh, part.toolCallId]);
 	const source = part.sourceMessageId ? { [SOURCE_ATTRIBUTE]: part.sourceMessageId } : {};
+	// An ASK question (owner, 2026-12-15: "这一行显示我选的答案"): it has no
+	// verdict, so its line says "answered" and shows what he answered — the
+	// options he picked, then his own words. Without them the bare line read
+	// as a question nobody graded.
+	const asked = verdict === null && answer.kind === "ask";
+	const picked = asked && Array.isArray(answer.answers) ? answer.answers.map((a) => a.label) : [];
+	const typed = asked ? [answer.other, answer.text].filter((words): words is string => !!words?.trim()) : [];
+	const inline = "inline [font-size:inherit]! [line-height:inherit]! [&_p]:inline [&_p]:m-0";
 	return (
-		<li data-testid="answered-set-row" data-verdict={verdict ?? undefined} data-outline-key={outlineKeyOfPart(part)}>
+		<li data-testid="answered-set-row" data-verdict={verdict ?? undefined} data-answered={asked || undefined} data-outline-key={outlineKeyOfPart(part)}>
 			<button
 				type="button"
 				aria-expanded={open}
-				aria-label={t.setRow(position.index, verdict ? t.verdict[verdict] : null)}
+				aria-label={t.setRow(position.index, verdict ? t.verdict[verdict] : asked ? t.answered : null)}
 				onClick={() => setOpen((v) => !v)}
 				className="lh-disclosure-toggle flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2 py-1.5 text-left"
 			>
@@ -94,9 +102,29 @@ function SetRow({ member }: { member: AnsweredSetMember }) {
 						className={cn("shrink-0", fresh && "lh-badge-pop")}
 					/>
 				)}
-				<span data-testid="answered-set-question" className="line-clamp-1 min-w-0 flex-1 text-[15px] text-foreground/90" {...source}>
-					<ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&_p]:inline [&_p]:m-0">{answer.questionText}</ToolContentResponse>
+				{asked && <StatusBadge text={t.answered} className="shrink-0" />}
+				{/* With an answer beside it the question takes only the width it
+				    needs, so the answer follows it; alone it fills the line. */}
+				<span data-testid="answered-set-question" className={cn("line-clamp-1 min-w-0 text-[15px] text-foreground/90", picked.length + typed.length > 0 ? "flex-initial" : "flex-1")} {...source}>
+					<ToolContentResponse className={inline}>{answer.questionText}</ToolContentResponse>
 				</span>
+				{picked.length + typed.length > 0 && (
+					<span data-testid="answered-set-answer" className="line-clamp-1 max-w-[50%] shrink-0 text-[15px] text-foreground/65">
+						{t.setAnswerLead}
+						{picked.map((label, i) => (
+							<Fragment key={i}>
+								{i > 0 && t.listSeparator}
+								<ToolContentResponse className={inline}>{label}</ToolContentResponse>
+							</Fragment>
+						))}
+						{typed.map((words, i) => (
+							<Fragment key={i}>
+								{(picked.length > 0 || i > 0) && t.listSeparator}
+								“{words}”
+							</Fragment>
+						))}
+					</span>
+				)}
 			</button>
 			{open && (
 				<div data-testid="answered-set-card" className="lh-disclosure-reveal mb-2 ml-7 mt-1.5">
