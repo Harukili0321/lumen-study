@@ -107,6 +107,14 @@ describe("a quiz option's own explanation", () => {
 		const plain = { ...input, options: input.options.map(({ label, value }) => ({ label, value })) };
 		assert.ok(!open(<AnsweredCard answer={answered(["a"])} input={plain} toolCallId={callId} />).includes("option-reasons"), "no list without them");
 
+		// A quiz whose whole explanation sits in its options still has the toggle.
+		const onlyReasons = { ...input, explanation: "" };
+		const bare = { ...answered(["a", "b"]), explanation: "" };
+		assert.ok(renderToStaticMarkup(<AnsweredCard answer={bare} input={onlyReasons} toolCallId={callId} />).includes("tucked-explanation"));
+		const openBare = open(<AnsweredCard answer={bare} input={onlyReasons} toolCallId={callId} />);
+		assert.equal([...openBare.matchAll(/data-testid="option-reason"/g)].length, 4);
+		assert.ok(!renderToStaticMarkup(<AnsweredCard answer={bare} input={{ ...plain, explanation: "" }} toolCallId={callId} />).includes("tucked-explanation"), "nothing to show: no toggle");
+
 		const dock = renderToStaticMarkup(<QuestionDock toolName="quiz" toolCallId={callId} input={input} expanded onExpand={() => {}} onSubmit={() => {}} />);
 		assert.ok(dock.includes("Alpha is even"));
 		for (const hidden of ["an even number", "odd", "Check each number"]) assert.ok(!dock.includes(hidden), `the open question hides "${hidden}"`);

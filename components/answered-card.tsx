@@ -493,7 +493,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 				/>
 			)}
 
-			{isQuiz && answer.explanation && (
+			{isQuiz && (answer.explanation || reasons.length > 0) && (
 				/* The TUCKED explanation — ALL questions (owner, 2026-10-07): the
 				   verdict shows, the explanation sits behind the Why toggle —
 				   viewable, never center stage, unless Appearance → Start
@@ -514,7 +514,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 							<span className="font-semibold text-foreground">{t.whyLabel}</span>
 							{/* Keep the first paragraph beside the label, not every paragraph:
 							   later paragraphs must retain their recovered document structure. */}
-							<span {...source}><ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:first-child]:inline [&>p:first-child]:m-0">{answer.explanation}</ToolContentResponse></span>
+							{answer.explanation && <span {...source}><ToolContentResponse className="inline [font-size:inherit]! [line-height:inherit]! [&>p:first-child]:inline [&>p:first-child]:m-0">{answer.explanation}</ToolContentResponse></span>}
 							{/* Each option's own explanation (owner, 2026-12-15), in the order
 							    the options stand above: the teacher's order is not the card's,
 							    a quiz's options are shuffled. */}
