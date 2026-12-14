@@ -212,7 +212,7 @@ describe("the transcript's lines", () => {
 		assert.match(html, /data-testid="visual-card-failed"/);
 	});
 
-	it("points a figure link at the window, and a question link still at a copy", () => {
+	it("points a figure or demo link at the window", () => {
 		const current = items.find((item) => item.kind === "figure")!;
 		const html = renderToStaticMarkup(
 			<FigureWindowContext.Provider value={apiFor(items, current)}>

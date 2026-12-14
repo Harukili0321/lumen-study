@@ -2,9 +2,10 @@
  * TRANSCRIPT REFERENCES (owner, 2026-12-05): the teacher points the learner
  * back at something it sent much earlier — a demo, a figure, a shown image,
  * an answered question — with an ordinary markdown link whose target is a
- * short label: `[the bridge rectifier demo](#demo-2)`. The transcript turns
- * the link into a chip that opens a copy of the item at the end of the
- * message, so the learner never scrolls back.
+ * short label: `[the bridge rectifier demo](#demo-2)`. The session turns
+ * the link into a chip that opens the item in a small window beside the
+ * lesson (components/transcript-refs.tsx), so the learner never scrolls
+ * back.
  *
  * Labels are derived, never stored: each kind is numbered from 1 in record
  * order, so the wire (what the model reads beside each item) and the

@@ -1,8 +1,9 @@
 /**
  * THE FIGURES' AND IMAGES' TEXT (the Markdown blocks' corner buttons in
  * components/md-blocks.tsx, the full-screen view in session-overlay.tsx,
- * the figure comment box, the figure window, pasted and submitted images,
- * and the display-only Markdown's image fallback), in English and Chinese.
+ * the figure comment box, the figure window, the question window, pasted
+ * and submitted images, and the display-only Markdown's image fallback), in
+ * English and Chinese.
  * The language is the app's (components/app-locale.tsx).
  *
  * The click location a figure comment sends (figureLocationText) is for the
@@ -59,6 +60,15 @@ const en = {
 	showInFigureWindow: "Show in the figure window",
 	rowShowing: "Showing",
 	rowOpen: "Open",
+	// ── The question window (question-window.tsx) ───────────────────────
+	questionWindow: (name: string) => `Question window: ${name}`,
+	/** An answered question's name, from its reference label: "Question 6". */
+	questionName: (n: string) => (n ? `Question ${n}` : "Question"),
+	previousQuestion: "Previous question",
+	nextQuestion: "Next question",
+	closeQuestionWindow: "Close the question window",
+	/** A question reference chip: open the window on it. */
+	showInQuestionWindow: "Show this question in the question window",
 	/** A teacher figure's name: "Figure 3". */
 	figureName: (n: string | undefined) => (n ? `Figure ${n}` : "Figure"),
 	/** A teacher diagram's name: "Diagram 2". */
@@ -129,6 +139,12 @@ const zh: FigureStrings = {
 	showInFigureWindow: "在图示窗口中显示",
 	rowShowing: "正在显示",
 	rowOpen: "打开",
+	questionWindow: (name) => `题目小窗：${name}`,
+	questionName: (n) => (n ? `题目 ${n}` : "题目"),
+	previousQuestion: "上一题",
+	nextQuestion: "下一题",
+	closeQuestionWindow: "关闭题目小窗",
+	showInQuestionWindow: "在题目小窗中显示这道题",
 	figureName: (n) => (n ? `图 ${n}` : "图"),
 	diagramName: (n) => `图示 ${n}`,
 	tags: { demo: "演示", image: "图片", drawing: "正在画" },

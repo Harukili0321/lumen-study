@@ -1615,10 +1615,18 @@ body {
 }
 
 /* Preview estimate: Chromium remembers the measured height once a row is
-   shown. Don't contain the newest turn or the question dock. */
+   shown. Don't contain the newest turn or the question dock.
+   Every row declares the estimate from its first paint, not only the
+   contained ones: the declaration alone changes no layout, but it is what
+   makes Chromium remember the row's real height. A row that got it together
+   with content-visibility, while off screen, had nothing remembered and took
+   the 800px estimate, so each learner message shifted the transcript: it
+   showed a place far above, then scrolled back (owner report, 2026-12-15). */
+[data-transcript-row] {
+	contain-intrinsic-block-size: auto 800px;
+}
 [data-older-transcript-row] {
 	content-visibility: auto;
-	contain-intrinsic-block-size: auto 800px;
 }
 
 /* Source-message arrival: a brief, static theme-colored spotlight. */

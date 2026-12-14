@@ -129,7 +129,7 @@ export interface FigureWindowBodyProps<T extends FigureWindowItem> {
 }
 
 /** The title bar's icon buttons. */
-export const FIGURE_WINDOW_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
+export { FLOAT_WINDOW_BUTTON as FIGURE_WINDOW_BUTTON } from "@/components/float-window";
 
 export const FIGURE_WINDOW_ICONS: Record<FigureWindowKind, ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
 	figure: Shapes,

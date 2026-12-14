@@ -1,48 +1,48 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { ChevronDown, CircleHelp, ImageIcon, Shapes, SlidersHorizontal } from "lucide-react";
-import { MessageResponse, streamdownRehypePlugins } from "@/components/ai-elements/message";
-import { mdComponents } from "@/components/md-blocks";
+import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { MessageResponse, refMarkdownProps } from "@/components/ai-elements/message";
 import { SubagentSteerCard } from "@/components/artifacts/steer-card";
 import { ImageCard } from "@/components/artifacts/image-card";
-import { AnsweredCard } from "@/components/answered-card";
-import { REF_TAG, rehypeTranscriptRefs } from "@/components/transcript-ref-links";
-import { TeacherTextContext, useFigureWindow } from "@/components/figure-window-context";
-import { demoItemKey, figureItemKey, imageItemKey } from "@/components/figure-window-items";
-import { cn } from "@/lib/utils";
-import { QUESTION_TOOLS, refLabelsInText, transcriptRefsOf, type ArtifactPartProps, type LhMessage, type LhViewMessage, type LhViewPart, type QuestionAnswerData, type TranscriptRefKind } from "@/src/core";
+import { TeacherTextContext } from "@/components/figure-window-context";
+import { QuestionWindowContext, questionNumberOfLabel, useQuestionWindowState, type QuestionWindowItem } from "@/components/question-window-context";
+import {
+	TranscriptRefPassageContext,
+	TranscriptRefsContext,
+	type ResolvedTranscriptRef,
+	type TranscriptRefPassage,
+	type TranscriptRefResolver,
+} from "@/components/transcript-ref-chip";
+import { QUESTION_TOOLS, refLabelsInText, transcriptRefsOf, type ArtifactPartProps, type LhMessage, type LhViewMessage, type LhViewPart } from "@/src/core";
 
 /**
- * Reference links in the transcript (core/transcript-refs.ts; owner,
+ * Reference links in the session (core/transcript-refs.ts; owner,
  * 2026-12-05): the teacher links an earlier demo, figure, shown image or
- * answered question as `[words](#demo-2)`; the words render as a chip, and
- * the chip opens a copy of the item at the end of that passage — a live,
- * independent demo, the same figure or image card, the read-only answered
- * card — so the learner never scrolls back. Click again to close. What is
- * open is not saved. A label that resolves to nothing shows the words only.
+ * answered question as `[words](#demo-2)`; the words render as a chip
+ * (transcript-ref-chip.tsx) that opens the item, so the learner never
+ * scrolls back. Click again to close. What is open is not saved. A label
+ * that resolves to nothing shows the words only.
  *
- * In a session (owner, 2026-12-11) a demo, figure or image link shows the
- * item in the figure window instead (figure-window-items.ts); a click while
- * the window shows it closes the window. Questions still open a copy here.
+ * Where it opens:
+ *   - an answered question: the question window (owner, 2026-12-15;
+ *     question-window-context.tsx), its read-only card;
+ *   - a demo, figure or image: the figure window (owner, 2026-12-11;
+ *     figure-window-items.ts). Outside a session, where there is no figure
+ *     window, a copy opens at the end of the teacher's passage instead.
+ *
+ * Links work in the teacher's text (TranscriptText) and in question
+ * content (ToolContentResponse: a question's stem, options, explanation,
+ * hints), anywhere inside the provider.
  */
 
-type Resolved =
-	| { kind: "demo" | "figure"; message: LhViewMessage }
-	| { kind: "image" | "question"; part: LhViewPart };
-
-type Resolver = (label: string) => Resolved | null;
-
-const TranscriptRefsContext = createContext<Resolver | null>(null);
-
 /** The labelled items of the record, resolved against the projected view. */
-export function resolveTranscriptRefs(record: readonly LhMessage[], view: readonly LhViewMessage[]): Map<string, Resolved> {
+export function resolveTranscriptRefs(record: readonly LhMessage[], view: readonly LhViewMessage[]): Map<string, ResolvedTranscriptRef> {
 	const messages = new Map(view.map((message) => [message.id, message]));
 	const parts = new Map<string, LhViewPart>();
 	for (const message of view) for (const part of message.parts) {
 		if (typeof part.toolCallId === "string" && part.state === "output-available" && part.type.startsWith("tool-")) parts.set(part.toolCallId, part);
 	}
-	const out = new Map<string, Resolved>();
+	const out = new Map<string, ResolvedTranscriptRef>();
 	for (const ref of transcriptRefsOf(record)) {
 		if (ref.kind === "demo" || ref.kind === "figure") {
 			const message = messages.get(ref.key);
@@ -58,101 +58,50 @@ export function resolveTranscriptRefs(record: readonly LhMessage[], view: readon
 	return out;
 }
 
+/** The answered questions among the resolved items, in record order. */
+export function questionWindowItems(resolved: ReadonlyMap<string, ResolvedTranscriptRef>): QuestionWindowItem[] {
+	const items: QuestionWindowItem[] = [];
+	for (const [label, target] of resolved) {
+		if (target.kind === "question") items.push({ label, number: questionNumberOfLabel(label), part: target.part });
+	}
+	return items;
+}
+
+/** The session's references: what each label resolves to, and the question
+ *  window's state. Everything that renders question content or teacher text
+ *  in the session sits inside it, the question window too. */
 export function TranscriptRefsProvider({ record, view, children }: { record: readonly LhMessage[]; view: readonly LhViewMessage[]; children: ReactNode }) {
 	const resolved = useMemo(() => resolveTranscriptRefs(record, view), [record, view]);
-	const resolve = useCallback<Resolver>((label) => resolved.get(label) ?? null, [resolved]);
-	return <TranscriptRefsContext.Provider value={resolve}>{children}</TranscriptRefsContext.Provider>;
-}
-
-interface Passage {
-	isOpen: (label: string) => boolean;
-	toggle: (label: string) => void;
-}
-const PassageContext = createContext<Passage | null>(null);
-
-const ICONS: Record<TranscriptRefKind, ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = {
-	demo: SlidersHorizontal,
-	figure: Shapes,
-	image: ImageIcon,
-	question: CircleHelp,
-};
-const NOUNS: Record<TranscriptRefKind, string> = { demo: "demo", figure: "figure", image: "image", question: "question" };
-
-/** The figure window's key for a linked item; null for a question. */
-function windowKeyOf(target: Resolved): string | null {
-	switch (target.kind) {
-		case "demo": return demoItemKey(target.message.id);
-		case "figure": return figureItemKey(target.message.id);
-		case "image": return typeof target.part.toolCallId === "string" ? imageItemKey(target.part.toolCallId) : null;
-		case "question": return null;
-	}
-}
-
-/** The `lh-ref` element (transcript-ref-links.ts): the teacher's words as a chip. */
-export function TranscriptRefChip({ children, ...props }: { children?: ReactNode; "data-lh-ref"?: string }) {
-	const resolve = useContext(TranscriptRefsContext);
-	const passage = useContext(PassageContext);
-	const windowApi = useFigureWindow();
-	const label = props["data-lh-ref"];
-	const target = label && resolve ? resolve(label) : null;
-	if (!label || !target || !passage) return <span>{children}</span>;
-	const windowKey = windowKeyOf(target);
-	const windowItem = windowApi && windowKey ? windowApi.itemOf(windowKey) : undefined;
-	const open = windowItem ? windowApi!.current?.key === windowItem.key : passage.isOpen(label);
-	const Icon = ICONS[target.kind];
-	const noun = NOUNS[target.kind];
+	const resolve = useCallback<TranscriptRefResolver>((label) => resolved.get(label) ?? null, [resolved]);
+	const questions = useMemo(() => questionWindowItems(resolved), [resolved]);
+	const questionWindow = useQuestionWindowState(questions);
 	return (
-		<button
-			type="button"
-			data-testid="transcript-ref-chip"
-			data-ref-label={label}
-			aria-expanded={open}
-			title={windowItem
-				? (open ? "Close the figure window" : `Show this ${noun} in the figure window`)
-				: (open ? `Close the copy of this ${noun}` : `Open this earlier ${noun} here`)}
-			onClick={() => (windowItem ? windowApi!.toggle(windowItem) : passage.toggle(label))}
-			className={cn(
-				"mx-0.5 inline-flex items-center gap-1 rounded border px-1.5 py-px align-baseline font-medium text-primary transition-colors hover:bg-muted",
-				open ? "bg-muted" : "bg-muted/50",
-			)}
-		>
-			<Icon aria-hidden className="size-3.5 shrink-0" />
-			<span>{children}</span>
-			<ChevronDown aria-hidden className={cn("size-3 shrink-0 transition-transform", open && "rotate-180")} />
-		</button>
+		<TranscriptRefsContext.Provider value={resolve}>
+			<QuestionWindowContext.Provider value={questionWindow}>{children}</QuestionWindowContext.Provider>
+		</TranscriptRefsContext.Provider>
 	);
 }
 
-/** Built on first render, not at import: md-blocks and message.tsx sit in an
- *  import cycle with the transcript, so their exports may not exist yet. */
-let refMarkdown: { components: typeof mdComponents; rehypePlugins: typeof streamdownRehypePlugins } | null = null;
-function refMarkdownProps() {
-	refMarkdown ??= {
-		components: { ...mdComponents, [REF_TAG]: TranscriptRefChip } as typeof mdComponents,
-		rehypePlugins: [...streamdownRehypePlugins, rehypeTranscriptRefs] as typeof streamdownRehypePlugins,
-	};
-	return refMarkdown;
-}
+/** What can open as a copy: everything but a question. */
+type CopyTarget = { kind: "demo" | "figure"; message: LhViewMessage } | { kind: "image"; part: LhViewPart };
 
-function RefCopy({ target }: { target: Resolved }) {
+function RefCopy({ target }: { target: CopyTarget }) {
 	switch (target.kind) {
 		case "demo":
 		case "figure":
 			return <SubagentSteerCard message={target.message} />;
 		case "image":
 			return <ImageCard part={target.part as unknown as ArtifactPartProps["part"]} />;
-		case "question":
-			// No source mark: the original card is the quotable one.
-			return <AnsweredCard answer={target.part.output as QuestionAnswerData} input={target.part.input} toolCallId={target.part.toolCallId as string} />;
 	}
 }
 
 /** A teacher text passage in the transcript: its markdown with reference
- *  chips, then the copies the learner opened, in the order they are linked. */
+ *  chips, then the copies the learner opened, in the order they are linked.
+ *  Only a demo, figure or image without a figure window opens a copy. */
 export function TranscriptText({ children, isAnimating }: { children?: string; isAnimating?: boolean }) {
 	const resolve = useContext(TranscriptRefsContext);
 	const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-	const passage = useMemo<Passage>(() => ({
+	const passage = useMemo<TranscriptRefPassage>(() => ({
 		isOpen: (label) => open.has(label),
 		toggle: (label) => setOpen((prev) => {
 			const next = new Set(prev);
@@ -163,13 +112,12 @@ export function TranscriptText({ children, isAnimating }: { children?: string; i
 	const copies = open.size > 0 && resolve
 		? refLabelsInText(children ?? "").filter((label) => open.has(label)).flatMap((label) => {
 			const target = resolve(label);
-			return target ? [{ label, target }] : [];
+			return target && target.kind !== "question" ? [{ label, target: target as CopyTarget }] : [];
 		})
 		: [];
 	return (
-		<PassageContext.Provider value={passage}>
-			{/* The teacher's own text: its diagrams go to the figure window.
-			    The copies below (an answered question) keep theirs inline. */}
+		<TranscriptRefPassageContext.Provider value={passage}>
+			{/* The teacher's own text: its diagrams go to the figure window. */}
 			<TeacherTextContext.Provider value={true}>
 				<MessageResponse isAnimating={isAnimating} {...refMarkdownProps()}>{children}</MessageResponse>
 			</TeacherTextContext.Provider>
@@ -178,6 +126,6 @@ export function TranscriptText({ children, isAnimating }: { children?: string; i
 					<RefCopy target={target} />
 				</div>
 			))}
-		</PassageContext.Provider>
+		</TranscriptRefPassageContext.Provider>
 	);
 }

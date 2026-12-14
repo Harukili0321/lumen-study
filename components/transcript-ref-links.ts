@@ -2,10 +2,10 @@ import type { Element, Root, RootContent, ElementContent } from "hast";
 import { refLabelOfHref } from "@/src/core";
 
 /**
- * Reference links in the teacher's transcript text (core/transcript-refs.ts):
- * a link whose href is `#demo-2` (or figure-/image-/question-N) becomes an
- * `lh-ref` element carrying the label, which the transcript renders as a
- * chip. Every other link is left alone, so Streamdown's own link handling
+ * Reference links in the teacher's text and in question content
+ * (core/transcript-refs.ts): a link whose href is `#demo-2` (or
+ * figure-/image-/question-N) becomes an `lh-ref` element carrying the
+ * label, which renders as a chip (transcript-ref-chip.tsx). Every other link is left alone, so Streamdown's own link handling
  * (link safety, incomplete links) still applies to them.
  *
  * Runs in Streamdown's rehype list after sanitize/harden (which keep

@@ -140,6 +140,8 @@ import { SegmentDivider, SegmentPauseOffer } from "@/components/segment-pause";
 import { outlineKeyOfPart, sessionOutline, type OutlineSideEntry, type OutlineTarget } from "@/components/session-outline-model";
 import { FigureWindowContext, diagramLanguages, useFigureWindowState } from "@/components/figure-window-context";
 import { FigureWindow } from "@/components/figure-window";
+import { QuestionWindow } from "@/components/question-window";
+import { FloatWindowLayer } from "@/components/float-window";
 import { newForkKey, useForks } from "@/components/use-forks";
 import { PdfReaderContext, usePdfReaderState } from "@/components/pdf-reader/pdf-reader-context";
 import { PdfReaderDock, type PdfAskSpot, type PdfPinMark } from "@/components/pdf-reader/pdf-reader-panel";
@@ -2503,6 +2505,9 @@ ${draft}` : item.text);
 		>
 		<JobsContext.Provider value={jobs}>
 		<FigureWindowContext.Provider value={figureWindow}>
+		{/* Reference links (transcript-refs.tsx) resolve everywhere in the
+		    session: the transcript, the question docks, the question window. */}
+		<TranscriptRefsProvider record={nativeMessages} view={messages}>
 		<PdfReaderContext.Provider value={pdfReader}>
 		<QuestionAttachmentRecordsContext.Provider value={questionAttachmentRecords}>
 		<CitationActionsContext.Provider value={citationActions}>
@@ -2707,7 +2712,7 @@ ${draft}` : item.text);
 							{/* The top of the transcript: shown once the older rows are in. */}
 							{memorySnapshot && renderFrom === 0 && <MemorySnapshotCard snapshot={memorySnapshot} />}
 
-							<TranscriptRefsProvider record={nativeMessages} view={messages}>{messages.map((m, mi) =>
+							{messages.map((m, mi) =>
 								mi < renderFrom ? null : m.role === "user" && isSubagentSteer(m) ? (
 									// Sub-agent delivery (wake-pipeline steer): NO message bubble — the
 									// artifact card sits in the transcript column directly, full width
@@ -2805,7 +2810,7 @@ ${draft}` : item.text);
 										    learner-authored text ($ stays $, no surprises). */
 										<div
 											data-testid="user-message"
-											data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
+											data-transcript-row="" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
 											className="my-3 ml-auto w-fit max-w-[85%] rounded-2xl bg-card px-4 py-2.5"
 										>
 											<div className="lh-prose whitespace-pre-wrap break-words text-foreground">
@@ -2814,7 +2819,7 @@ ${draft}` : item.text);
 												<SubmittedImages images={m.parts.filter((part) => part.type === "image").map(part => ({ type: "image" as const, data: part.data as string, mimeType: part.mimeType as string }))} />
 											</div>
 									) : (
-									<Message from="assistant" className="max-w-full" data-outline-message={m.id} data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
+									<Message from="assistant" className="max-w-full" data-outline-message={m.id} data-transcript-row="" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
 									<MessageContent className="w-full">
 											{/* Turn groups (owner, 2026-12-05): runs of working rows (tools,
 											    thinking, retries, the plan, the assessment, answered questions,
@@ -2932,7 +2937,7 @@ ${draft}` : item.text);
 									</Message>
 									)}
 								</Fragment>
-							))}</TranscriptRefsProvider>
+							))}
 
 							{/* THE placeholder, ACTION-gated (owner, optimistic round
 							    3, 2026-10-02): spinner + shimmered Thinking… from the
@@ -3193,7 +3198,12 @@ ${draft}` : item.text);
 
 				{/* The figure window floats over the session; the full-screen
 				    focuses below cover it. */}
-				<FigureWindow api={figureWindow} areaRef={sessionFindScopeRef} />
+				<FloatWindowLayer>
+					<FigureWindow api={figureWindow} areaRef={sessionFindScopeRef} />
+					{/* The question window: an answered question a reference link
+					    opened. The window opened or clicked last is in front. */}
+					<QuestionWindow />
+				</FloatWindowLayer>
 
 				{/* The session-scoped focuses (chrome-melt wave, 2026-09-19): mounted
 				    INSIDE the session area — absolute inset-0 siblings of the scroller,
@@ -3251,6 +3261,7 @@ ${draft}` : item.text);
 		</CitationActionsContext.Provider>
 		</QuestionAttachmentRecordsContext.Provider>
 		</PdfReaderContext.Provider>
+		</TranscriptRefsProvider>
 		</FigureWindowContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>

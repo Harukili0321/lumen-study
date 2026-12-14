@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import { isSubagentSteer, newestLearnerTurnFrom } from "../components/transcript-rows.ts";
 import { newGraphContextMessage, newUserMessage, type LhMarkerMessage } from "../src/core/native-messages.ts";
@@ -36,4 +37,16 @@ test("learner text and image-only rows start turns; projected data-only rows do 
 	assert.equal(newestLearnerTurnFrom(rows.slice(0, 1)), 0);
 	assert.equal(newestLearnerTurnFrom(rows), 1);
 	assert.equal(newestLearnerTurnFrom([answer, ...projectView([context])]), -1);
+});
+
+test("every row declares the height estimate; only an older row is contained", () => {
+	// Declared from the first paint, the estimate makes Chromium remember the
+	// row's real height, so containing the row later does not change it.
+	const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+	const chat = fs.readFileSync(new URL("../components/chat.tsx", import.meta.url), "utf8");
+	assert.match(css, /\[data-transcript-row\] \{\s*contain-intrinsic-block-size: auto 800px;\s*\}/);
+	assert.match(css, /\[data-older-transcript-row\] \{\s*content-visibility: auto;\s*\}/);
+	const contained = chat.match(/data-older-transcript-row=/g) ?? [];
+	assert.equal(contained.length, 2, "the learner row and the teacher row");
+	assert.equal((chat.match(/data-transcript-row="" data-older-transcript-row=\{mi < newestTurnFrom \? "" : undefined\}/g) ?? []).length, contained.length);
 });
