@@ -140,6 +140,7 @@ import { SegmentDivider, SegmentPauseOffer } from "@/components/segment-pause";
 import { outlineKeyOfPart, sessionOutline, type OutlineSideEntry, type OutlineTarget } from "@/components/session-outline-model";
 import { FigureWindowContext, diagramLanguages, useFigureWindowState } from "@/components/figure-window-context";
 import { FigureWindow } from "@/components/figure-window";
+import { QuestionWindow } from "@/components/question-window";
 import { newForkKey, useForks } from "@/components/use-forks";
 import { PdfReaderContext, usePdfReaderState } from "@/components/pdf-reader/pdf-reader-context";
 import { PdfReaderDock, type PdfAskSpot, type PdfPinMark } from "@/components/pdf-reader/pdf-reader-panel";
@@ -2503,6 +2504,9 @@ ${draft}` : item.text);
 		>
 		<JobsContext.Provider value={jobs}>
 		<FigureWindowContext.Provider value={figureWindow}>
+		{/* Reference links (transcript-refs.tsx) resolve everywhere in the
+		    session: the transcript, the question docks, the question window. */}
+		<TranscriptRefsProvider record={nativeMessages} view={messages}>
 		<PdfReaderContext.Provider value={pdfReader}>
 		<QuestionAttachmentRecordsContext.Provider value={questionAttachmentRecords}>
 		<CitationActionsContext.Provider value={citationActions}>
@@ -2707,7 +2711,7 @@ ${draft}` : item.text);
 							{/* The top of the transcript: shown once the older rows are in. */}
 							{memorySnapshot && renderFrom === 0 && <MemorySnapshotCard snapshot={memorySnapshot} />}
 
-							<TranscriptRefsProvider record={nativeMessages} view={messages}>{messages.map((m, mi) =>
+							{messages.map((m, mi) =>
 								mi < renderFrom ? null : m.role === "user" && isSubagentSteer(m) ? (
 									// Sub-agent delivery (wake-pipeline steer): NO message bubble — the
 									// artifact card sits in the transcript column directly, full width
@@ -2932,7 +2936,7 @@ ${draft}` : item.text);
 									</Message>
 									)}
 								</Fragment>
-							))}</TranscriptRefsProvider>
+							))}
 
 							{/* THE placeholder, ACTION-gated (owner, optimistic round
 							    3, 2026-10-02): spinner + shimmered Thinking… from the
@@ -3194,6 +3198,9 @@ ${draft}` : item.text);
 				{/* The figure window floats over the session; the full-screen
 				    focuses below cover it. */}
 				<FigureWindow api={figureWindow} areaRef={sessionFindScopeRef} />
+				{/* The question window: an answered question a reference link
+				    opened. After the figure window, so it opens above it. */}
+				<QuestionWindow />
 
 				{/* The session-scoped focuses (chrome-melt wave, 2026-09-19): mounted
 				    INSIDE the session area — absolute inset-0 siblings of the scroller,
@@ -3251,6 +3258,7 @@ ${draft}` : item.text);
 		</CitationActionsContext.Provider>
 		</QuestionAttachmentRecordsContext.Provider>
 		</PdfReaderContext.Provider>
+		</TranscriptRefsProvider>
 		</FigureWindowContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>

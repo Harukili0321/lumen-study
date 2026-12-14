@@ -54,7 +54,7 @@ describe("transcript reference links", () => {
 
 	it("renders a resolvable link as a closed chip with the teacher's words", () => {
 		const html = render("打开 [桥式整流 + 电容滤波](#demo-1) 演示：");
-		assert.match(html, /<button[^>]*data-testid="transcript-ref-chip"[^>]*data-ref-label="demo-1"[^>]*aria-expanded="false"/);
+		assert.match(html, /<span[^>]*role="button"[^>]*data-testid="transcript-ref-chip"[^>]*data-ref-label="demo-1"[^>]*aria-expanded="false"/);
 		assert.match(html, /<span>桥式整流 \+ 电容滤波<\/span>/);
 		assert.doesNotMatch(html, /transcript-ref-copy/, "nothing opens until clicked");
 	});
@@ -69,6 +69,11 @@ describe("transcript reference links", () => {
 		const html = render("See [the docs](https://example.com) and [the question](#question-1).");
 		assert.match(html, /data-streamdown="link"[^>]*>the docs</);
 		assert.match(html, /data-ref-label="question-1"/);
+	});
+
+	it("points a question link at the question window", () => {
+		const html = render("Back to [the question](#question-1).");
+		assert.match(html, /data-ref-label="question-1"[^>]*aria-expanded="false"[^>]*title="Show this question in the question window"/);
 	});
 
 	it("shows the words only outside a transcript", () => {

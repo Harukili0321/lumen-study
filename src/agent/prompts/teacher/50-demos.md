@@ -21,4 +21,4 @@ Both calls resolve immediately with an ack and your turn continues — the resea
 
 ### Pointing back to earlier material
 
-Every delivered demo, figure, shown image and answered question carries a reference label you see when it arrives: `demo-2`, `figure-1`, `image-1`, `question-4`. When you send the learner back to one that is no longer right beside your message, link it in your text: `[the bridge rectifier demo](#demo-2)`. The link opens a copy at the end of your message, so the learner never scrolls back: say "open", not "above". Use only labels you have seen; a wrong one shows as plain text.
+Every delivered demo, figure, shown image and answered question carries a reference label you see when it arrives: `demo-2`, `figure-1`, `image-1`, `question-4`. When you send the learner back to one that is no longer right beside your message, link it in your text: `[the bridge rectifier demo](#demo-2)`. The link opens it in a small window beside the lesson, so the learner never scrolls back: say "open", not "above". Use only labels you have seen; a wrong one shows as plain text.

@@ -39,6 +39,8 @@ import {
 import { mdComponents } from "@/components/md-blocks";
 import { escapeStandaloneBlanks, repairMathForDisplay, transformMathDelimiters } from "@/src/core";
 import { rehypeGluePunctuation } from "@/components/md-nobreak";
+import { REF_TAG, rehypeTranscriptRefs } from "@/components/transcript-ref-links";
+import { TranscriptRefChip } from "@/components/transcript-ref-chip";
 import { sourceMessageIdOf, useRenderFailureReport } from "@/components/render-failure-report";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -447,11 +449,27 @@ export const MessageResponse = memo(
 
 MessageResponse.displayName = "MessageResponse";
 
+/** Markdown with reference links (components/transcript-refs.tsx): a
+ * `[words](#question-6)` link becomes the reference chip. Built on first
+ * render, not at import: md-blocks sits in an import cycle with this file,
+ * so its exports may not exist yet. */
+let refMarkdown: { components: typeof mdComponents; rehypePlugins: typeof streamdownRehypePlugins } | null = null;
+export function refMarkdownProps() {
+  refMarkdown ??= {
+    components: { ...mdComponents, [REF_TAG]: TranscriptRefChip } as typeof mdComponents,
+    rehypePlugins: [...streamdownRehypePlugins, rehypeTranscriptRefs] as typeof streamdownRehypePlugins,
+  };
+  return refMarkdown;
+}
+
 /** Recovery is a tool-text presentation concern, not a shape/answer-data
- * transform. Ordinary assistant/user prose keeps MessageResponse unchanged. */
+ * transform. Ordinary assistant/user prose keeps MessageResponse unchanged.
+ * Reference links work here as in the teacher's text, unless the caller
+ * brings its own components or rehype plugins. */
 export function ToolContentResponse({ children, ...props }: MessageResponseProps) {
+  const refs = props.components || props.rehypePlugins ? null : refMarkdownProps();
   return (
-    <MessageResponse {...props}>
+    <MessageResponse {...refs} {...props}>
       {typeof children === "string" ? escapeStandaloneBlanks(repairMathForDisplay(children)) : children}
     </MessageResponse>
   );
