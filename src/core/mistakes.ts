@@ -10,7 +10,7 @@ import type { AssistantMessage, ToolCall, ToolResultMessage, UserMessage } from 
 import type { LhMessage } from "./native-messages.ts";
 import type { QuestionAnswerData } from "./question-core.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
-import { answeredOptionLetters, answerForPresentation } from "./answer-presentation.ts";
+import { answeredOptionLetters, answerForPresentation, explanationWithReasons } from "./answer-presentation.ts";
 import { parseExplainInput } from "./tool-parts.ts";
 
 /** A wrong answer at or above this stated confidence is a blind spot. */
@@ -153,7 +153,7 @@ function questionGraded(chatId: string, call: ToolCall, messageId: string, resul
 		dontKnow: shown.dontKnow === true,
 		...(thinking ? { thinking } : {}),
 		...(finalAnswer || shown.committed ? { correctAnswer: finalAnswer || shown.committed } : {}),
-		...(shown.explanation ? { explanation: shown.explanation } : finalAnswer && shown.committed ? { explanation: shown.committed } : {}),
+		...(explanationWithReasons(shown) ? { explanation: explanationWithReasons(shown) } : finalAnswer && shown.committed ? { explanation: shown.committed } : {}),
 		...(typeof shown.confidence === "number" && !shown.dontKnow ? { confidence: shown.confidence } : {}),
 		hints: hintCount(shown),
 		answeredAt: shown.answeredAt ?? new Date(result.timestamp).toISOString(),

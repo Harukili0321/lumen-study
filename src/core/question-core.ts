@@ -66,12 +66,7 @@ export interface QuizOption {
 // ─── tool input schemas (the question contract) ─────────────────────────────
 // Parameter names mirror the prompt docs exactly — keep them in sync.
 
-/** One quiz answer option. Owner ruling (2026-09-26): NO `description`
- *  field — the model reliably used it to leak correctness ("that's not the
- *  gradient", "close but…"), making quizzes answerable by elimination.
- *  Neutral elaboration belongs in the question text or the post-answer
- *  explanation; the option is a bare claim. */
-const quizOptionProps = {
+const optionProps = {
 	label: Type.String({ description: "Display label for the answer option — a bare claim, no reasoning" }),
 	value: Type.Optional(
 		Type.String({
@@ -80,10 +75,32 @@ const quizOptionProps = {
 	),
 };
 
+/** One quiz answer option. Owner ruling (2026-09-26): NO `description`
+ *  field — the model reliably used it to leak correctness ("that's not the
+ *  gradient", "close but…"), making quizzes answerable by elimination.
+ *  Neutral elaboration belongs in the question text or the post-answer
+ *  explanation; the option is a bare claim.
+ *
+ *  `why` (owner, 2026-12-15) is not that field: the question card never
+ *  shows it. It is the option's own part of the explanation, shown after
+ *  the answer in the order the options were displayed. A quiz's options are
+ *  shuffled, so an explanation that went through them in authoring order
+ *  no longer matched the card. */
+const quizOptionProps = {
+	...optionProps,
+	why: Type.Optional(
+		Type.String({
+			description:
+				"Optional. Why this option is right or wrong. Hidden until the learner answers, then listed under the explanation " +
+				"beside this option's label, in the order the options were shown to him (they are shuffled for display).",
+		}),
+	),
+};
+
 /** One ask answer option — keeps `description`: ask is ungraded preference
  *  collection, there is no correctness to leak. */
 const askOptionProps = {
-	...quizOptionProps,
+	...optionProps,
 	description: Type.Optional(
 		Type.String({ description: "Optional extra detail shown below the option" }),
 	),
@@ -616,7 +633,9 @@ export interface QuestionAnswerData {
 	/** explain only: "numeric" snapshot for rendering. */
 	format?: "numeric";
 	questionText: string;
-	options?: { index: number; label: string }[]; // snapshot for rendering
+	/** Snapshot for rendering. `why` is never stored: answerForPresentation
+	 *  reads it from the call (a quiz option's own explanation). */
+	options?: { index: number; label: string; why?: string }[];
 	optionOrder?: OptionOrder; // snapshot; absent on older or unlettered answers
 	dontKnow: boolean;
 	answers: OptionAnswer[];
@@ -773,6 +792,21 @@ export function toggleOther(mode: SelectMode, sel: DockSelection): DockSelection
 // ─── options ────────────────────────────────────────────────────────────────
 
 type RawOptions = string | Array<{ label: string; value?: string; description?: string }> | undefined;
+
+/** A quiz's per-option explanations (`why`) by option value, as
+ *  normalizeOptions keys the options. Options without one are left out. */
+export function optionWhys(options: unknown): ReadonlyMap<string, string> {
+	const coerced = parseOptionsIfString(options as string | unknown[] | undefined);
+	const whys = new Map<string, string>();
+	if (!Array.isArray(coerced)) return whys;
+	for (const option of coerced as Array<{ label?: unknown; value?: unknown; why?: unknown }>) {
+		if (typeof option?.label !== "string" || typeof option.why !== "string") continue;
+		const why = option.why.trim();
+		const key = (typeof option.value === "string" ? option.value.trim() : "") || option.label.trim();
+		if (why && key && !whys.has(key)) whys.set(key, why);
+	}
+	return whys;
+}
 
 export function normalizeOptions(options: RawOptions): QuizOption[] {
 	return normalizeWithPositions(options).map(({ option }) => option);

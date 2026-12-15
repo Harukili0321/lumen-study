@@ -36,7 +36,7 @@ import type { ChatInput } from "./input-events.ts";
 import type { AnswerAssist, ChallengeAttempt, QuestionAssistAnswer, QuestionAssistEntry, QuestionHintSnapshot } from "./contracts/chat.ts";
 import {
 	asideAnswer, coerceCorrectAnswer, CONFIDENCE_STOPS, DEFAULT_CONFIDENCE_INDEX, displayedOptionLetter,
-	normalizeQuizType, questionDisplayOptions,
+	normalizeQuizType, optionWhys, questionDisplayOptions,
 	type DockSelection, type DraftImage, type QuestionAnswerData, type QuestionFormDraft,
 } from "./question-core.ts";
 import { parseQuestionInput } from "./tool-parts.ts";
@@ -448,6 +448,9 @@ function questionSection(record: { messages: readonly LhMessage[] }, target: { c
 		});
 		out.push(`Correct answer (hidden from him):\n${named.join("\n")}`);
 		if ("explanation" in parsed && parsed.explanation?.trim()) out.push(`Explanation (hidden from him):\n${parsed.explanation.trim()}`);
+		const whys = optionWhys(parsed.options);
+		const reasons = options.flatMap((o, i) => whys.has(o.value) ? [`${letterOf(i + 1)}. ${o.label}: ${whys.get(o.value)}`] : []);
+		if (reasons.length > 0) out.push(`Explanation of each option (hidden from him):\n${reasons.join("\n")}`);
 	} else if ("correctAnswer" in parsed) {
 		out.push(`Committed answer (hidden from him):\n${String(parsed.correctAnswer).trim()}`);
 		const finalAnswer = (target.input as { finalAnswer?: unknown }).finalAnswer;

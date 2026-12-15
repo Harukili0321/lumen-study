@@ -88,12 +88,14 @@ function prepareQuestionArguments<T extends object>(args: unknown): T {
 }
 
 /** Bare math in a graded question's displayed fields (core/bare-math.ts):
- *  the stem, option labels, explanation, and an explain's committed and
- *  final answers. A quiz's correctAnswer is an option value, never shown. */
-function questionMathProblems(input: { question?: string; explanation?: string; correctAnswer?: unknown; finalAnswer?: string; options?: ReadonlyArray<{ label?: string }> }): string[] {
+ *  the stem, option labels and their own explanations, the explanation, and
+ *  an explain's committed and final answers. A quiz's correctAnswer is an
+ *  option value, never shown. */
+function questionMathProblems(input: { question?: string; explanation?: string; correctAnswer?: unknown; finalAnswer?: string; options?: ReadonlyArray<{ label?: string; why?: string }> }): string[] {
 	return bareMathProblems({
 		question: input.question,
 		...Object.fromEntries((input.options ?? []).map((option, index) => [`options[${index}].label`, option.label])),
+		...Object.fromEntries((input.options ?? []).flatMap((option, index) => option.why ? [[`options[${index}].why`, option.why]] : [])),
 		explanation: input.explanation,
 		correctAnswer: !input.options && typeof input.correctAnswer === "string" ? input.correctAnswer : undefined,
 		finalAnswer: input.finalAnswer,
