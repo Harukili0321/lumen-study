@@ -4,6 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { FilePathChip } from "./file-path-chip";
 import { CitationChip } from "./citation-chip";
+import { MathChip, type MathChipDone } from "./math-field";
 import { actionForBinding, eventBinding, kbdEventForAction } from "@/src/core";
 import { cn } from "../lib/utils";
 import type { ImageContent } from "@earendil-works/pi-ai";
@@ -49,7 +50,14 @@ export type PathInputProps = Omit<React.HTMLAttributes<HTMLDivElement>, "childre
 type Controller = {
 	external: (value: string) => void;
 	remember: () => void;
+	/** A formula chip's edit: its new source ("" removes it), or null for
+	 *  none. Ended by its keys, the field gets the caret back after it; by a
+	 *  click elsewhere, the caret stays where that click put it. Returns
+	 *  where the formula was and how much later text moved, when it was found. */
+	replaceToken: (start: number, previous: string, source: string | null, how: MathChipDone) => { end: number; delta: number } | null;
 };
+/** The formula chip whose edit box is open: its offset and source. */
+type OpenFormula = { start: number; text: string };
 
 /**
  * A controlled plaintext editor. Only the source string is state; chips are atomic
@@ -71,6 +79,16 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 	const callbacks = React.useRef({ onValueChange, singleLine, fileInsertion, readOnly, onPasteImages });
 	const composing = React.useRef(false);
 	const [chips, setChips] = React.useState<ChipHost[]>([]);
+	const [openFormula, setOpenFormula] = React.useState<OpenFormula | null>(null);
+	/** A formula edit ended: apply it, close its box unless another opened
+	 *  meanwhile, and keep that other one on its formula as the text moves. */
+	const formulaDone = (formula: OpenFormula, source: string | null, how: MathChipDone) => {
+		const moved = controllerRef.current?.replaceToken(formula.start, formula.text, source, how) ?? null;
+		setOpenFormula((open) => {
+			if (!open || (open.start === formula.start && open.text === formula.text)) return null;
+			return moved && open.start >= moved.end ? { start: open.start + moved.delta, text: open.text } : open;
+		});
+	};
 	// Keep this text child immutable: SSR/hydration gets the complete draft,
 	// while subsequent React renders leave the browser-owned editable DOM alone.
 	const initial = React.useRef({ value: normalizePathInputValue(value, singleLine), autoFocus, singleLine });
@@ -339,6 +357,31 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		}
 		controllerRef.current = {
 			remember,
+			replaceToken(start, previous, source, how) {
+				const found = composing.current ? null : locateToken(current, start, previous);
+				const edit = found && source !== null && !callbacks.current.readOnly;
+				if (how === "outside") {
+					if (!edit) return null;
+					// The click that ended the edit placed its own caret: keep it,
+					// moved along with the text after the formula.
+					remember();
+					const delta = source.length - previous.length;
+					const shift = (offset: number) => offset >= found.end ? offset + delta : offset > found.start ? found.start + source.length : offset;
+					change({ value: current.slice(0, found.start) + source + current.slice(found.end), selection: { anchor: shift(saved.anchor), focus: shift(saved.focus) } });
+					return { end: found.end, delta };
+				}
+				const keep = { ...saved };
+				root.focus();
+				if (!found) { saved = keep; restorePathSelection(root, saved); return null; }
+				if (!edit) {
+					saved = { anchor: found.end, focus: found.end };
+					restorePathSelection(root, saved);
+					return null;
+				}
+				const caret = found.start + source.length;
+				change({ value: current.slice(0, found.start) + source + current.slice(found.end), selection: { anchor: caret, focus: caret } });
+				return { end: found.end, delta: source.length - previous.length };
+			},
 			external(next) {
 				next = normalizePathInputValue(next, callbacks.current.singleLine);
 				if (composing.current) { pendingExternal = next; return; }
@@ -422,6 +465,11 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		>{initial.current.value}</div>
 		{chips.map(({ host, token }) => createPortal(token.kind === "path"
 			? <FilePathChip path={token.path} contentEditable={false} />
-			: <CitationChip citation={token.citation} variant="composer" contentEditable={false} source={{ start: token.start, end: token.end, link: token.text, host }} />, host))}
+			: token.kind === "math"
+				? <MathChip latex={token.latex} display={token.display} open={token.open} close={token.close} readOnly={readOnly}
+					editing={openFormula?.start === token.start && openFormula.text === token.text}
+					onOpen={() => setOpenFormula({ start: token.start, text: token.text })}
+					onDone={(source, how) => formulaDone({ start: token.start, text: token.text }, source, how)} />
+				: <CitationChip citation={token.citation} variant="composer" contentEditable={false} source={{ start: token.start, end: token.end, link: token.text, host }} />, host))}
 	</>;
 });

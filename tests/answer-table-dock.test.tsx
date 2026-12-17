@@ -17,6 +17,7 @@ import type { AnswerCheck, DockAnswerAssist } from "../components/use-answer-ass
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { questionCardTabStops, useFieldCycle } from "../components/field-cycle.ts";
 import { appendToPrimaryInput } from "../components/dictation.tsx";
+import { readPathInput } from "../components/path-input-dom.ts";
 import { installFakeMathlive, typeIntoMathField } from "./helpers/fake-mathlive.ts";
 import type { GradeAnswer, QuestionAnswerData, QuestionAssistEntry, QuestionFormDraft } from "../src/core/index.ts";
 
@@ -129,7 +130,7 @@ describe("a question with answerColumns", () => {
 		fixture();
 		await render(<Dock input={CHECK} draft={draftOf(`${HEADER}\n| A | $(1,2)$ | x \\| y | 3 |`)} />);
 		assert.equal(rowCount(), 2);
-		assert.deepEqual([0, 1, 2, 3].map((column) => cell(0, column).textContent), ["A", "$(1,2)$", "x | y", "3"]);
+		assert.deepEqual([0, 1, 2, 3].map((column) => readPathInput(cell(0, column) as HTMLElement)), ["A", "$(1,2)$", "x | y", "3"]);
 		assert.equal(submitButton().hasAttribute("disabled"), false);
 		await render(<div />);
 		await render(<Dock input={CHECK} draft={draftOf("A 返回 3")} />);
@@ -162,29 +163,19 @@ describe("a question with answerColumns", () => {
 		assert.equal(submitted[0]!.text, `${HEADER}\n|  | x |  |  |`);
 	});
 
-	it("a cell shows its formulas rendered once the caret has left it, and their source while the caret is in it", async () => {
+	it("a cell shows its formulas typeset in the field, with the caret in it or not, and keeps their source", async () => {
 		fixture();
 		await render(<Dock input={CHECK} />);
-		const focus = (element: Element, type: "focusin" | "focusout") => act(async () => { element.dispatchEvent(new window.Event(type, { bubbles: true })); });
-		const shown = () => all("[data-testid='answer-cell-rendered']");
-		await focus(cell(0, 1), "focusin");
 		const FORMULA = String.raw`$\left(-\infty,+\infty\right)$`;
 		await type(0, 1, FORMULA);
 		await type(0, 0, "B");
-		assert.equal(shown().length, 0, "the cell being written in shows its source; plain text has nothing to render");
-		assert.doesNotMatch(cell(0, 1).className, /opacity-0/);
-		await focus(cell(0, 1), "focusout");
-		assert.equal(shown().length, 1);
-		assert.equal(shown()[0]!.parentElement, cell(0, 1).parentElement, "in the cell that holds the formula");
-		assert.ok(shown()[0]!.querySelector(".katex"), "the formula is rendered");
-		assert.equal(shown()[0]!.querySelector("annotation"), null, "as HTML only");
-		assert.doesNotMatch(shown()[0]!.textContent!, /\$|\\left|\\infty/, "not its source");
-		assert.match(cell(0, 1).className, /absolute inset-0.*opacity-0/, "the field stays over it, unseen, for a click or the Tab");
-		assert.equal(cell(0, 1).textContent, FORMULA, "and still holds the source");
-		await focus(cell(0, 1), "focusin");
-		assert.equal(shown().length, 0, "back in the cell: the source again");
-		assert.doesNotMatch(cell(0, 1).className, /opacity-0/);
-		await focus(cell(0, 1), "focusout");
+		assert.equal(all("[data-testid='answer-cell-rendered']").length, 0, "no overlay: the field shows it");
+		const chip = cell(0, 1).querySelector("[data-testid='math-chip']");
+		assert.ok(chip, "the formula is a chip in its cell");
+		assert.ok(chip!.querySelector(".katex"), "the formula is rendered");
+		assert.equal(chip!.querySelector("annotation"), null, "as HTML only");
+		assert.doesNotMatch(chip!.textContent!, /\$|\\left|\\infty/, "not its source");
+		assert.equal(readPathInput(cell(0, 1) as HTMLElement), FORMULA, "and the field still holds the source");
 		await submitForm();
 	});
 
@@ -249,7 +240,7 @@ describe("a question with answerColumns", () => {
 		await act(async () => { typeIntoMathField(row!, "(-\\infty,+\\infty)"); });
 		await key(row!.querySelector("math-field")!, { key: "Enter" });
 		assert.equal(q("[data-testid='formula-insert-row']"), null);
-		assert.equal(cell(0, 1).textContent, "$(-\\infty,+\\infty)$");
+		assert.equal(readPathInput(cell(0, 1) as HTMLElement), "$(-\\infty,+\\infty)$");
 		assert.equal(cell(0, 0).textContent, "");
 	});
 

@@ -2,6 +2,8 @@
 
 import katex from "katex";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { MenuShell } from "@/components/menu-shell";
+import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import type { MathfieldElement } from "mathlive";
 import { IS_MAC, mathPlainText, readContentSpans } from "@/src/core";
 import { PathText } from "@/components/file-path-chip";
@@ -254,16 +256,132 @@ export function MathPathText({ text }: { text: string }) {
 }
 
 /** A formula shown read-only: KaTeX, else its plain text. */
-export function StaticMath({ latex, className }: { latex: string; className?: string }) {
+export function StaticMath({ latex, display = false, className }: { latex: string; display?: boolean; className?: string }) {
 	const html = useMemo(() => {
 		if (!latex.trim()) return "";
 		try {
-			return katex.renderToString(latex, { throwOnError: true, displayMode: false, output: "html", strict: false, trust: false });
+			return katex.renderToString(latex, { throwOnError: true, displayMode: display, output: "html", strict: false, trust: false });
 		} catch {
 			return null;
 		}
-	}, [latex]);
+	}, [latex, display]);
 	if (html === null) return <span className={className}>{mathPlainText(latex)}</span>;
 	// dangerouslySetInnerHTML: KaTeX output of the learner's own formula, trust off
 	return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** How a formula edit ended: by its own keys (Enter/Esc: the field takes
+ *  the caret back, after the formula), or by a click elsewhere (the click
+ *  keeps its own target and caret). */
+export type MathChipDone = "key" | "outside";
+
+/** A formula in a text field (owner, 2026-12-17): its `$…$` shown typeset,
+ *  atomic like a path chip. A click opens a formula box under it with the
+ *  formula: Enter applies the edit (an emptied box removes the formula),
+ *  Esc cancels, a click elsewhere applies it. `onDone` gets the new source,
+ *  or null for no change. The field owns `editing`, so an open box survives
+ *  the field repainting its chips. */
+export function MathChip({ latex, display, open: openDelimiter, close, readOnly, editing, onOpen, onDone }: {
+	latex: string;
+	display: boolean;
+	open: string;
+	close: string;
+	readOnly: boolean;
+	editing: boolean;
+	onOpen: () => void;
+	onDone: (source: string | null, how: MathChipDone) => void;
+}) {
+	const t = useQuestionDockStrings().formulaRow;
+	const controller = useOptionalInteractionLayers();
+	const chipRef = useRef<HTMLButtonElement>(null);
+	const boxRef = useRef<HTMLDivElement>(null);
+	const draft = useRef(latex);
+	useEffect(() => { if (editing) draft.current = latex; }, [editing, latex]);
+	/** The edit's new source, or null for none. */
+	const result = (apply: boolean): string | null => {
+		const next = draft.current.trim();
+		if (!apply || next === latex) return null;
+		return next ? (display ? `${openDelimiter}\n${next}\n${close}` : `${openDelimiter}${next}${close}`) : "";
+	};
+	const latest = useRef({ result, onDone });
+	latest.current = { result, onDone };
+	useEffect(() => {
+		if (!editing) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target;
+			if (!(target instanceof Node) || chipRef.current?.contains(target) || boxRef.current?.contains(target)) return;
+			const { result: read, onDone: done } = latest.current;
+			const source = read(true);
+			const field = chipRef.current?.closest('[role="textbox"]');
+			// Outside this field (another control, a Submit): apply now, so the
+			// click acts on the edited text. Inside it (another formula, the
+			// text): applying repaints the field's chips, which would detach
+			// the click's own target, so apply once the click has landed.
+			if (!field?.contains(target)) { done(source, "outside"); return; }
+			const later = () => {
+				document.removeEventListener("pointerup", later, true);
+				document.removeEventListener("pointercancel", later, true);
+				setTimeout(() => done(source, "outside"), 0);
+			};
+			document.addEventListener("pointerup", later, true);
+			document.addEventListener("pointercancel", later, true);
+		};
+		document.addEventListener("pointerdown", onPointerDown, true);
+		return () => document.removeEventListener("pointerdown", onPointerDown, true);
+	}, [editing]);
+	const finish = (apply: boolean) => onDone(result(apply), "key");
+	return (
+		<>
+			<button
+				ref={chipRef}
+				type="button"
+				data-testid="math-chip"
+				aria-label={t.chip(latex)}
+				title={readOnly ? latex : t.chip(latex)}
+				disabled={readOnly}
+				aria-expanded={editing}
+				onPointerDown={(event) => event.preventDefault()}
+				onClick={() => {
+					if (readOnly || editing) return;
+					onOpen();
+				}}
+				className={cn(
+					"lh-math-chip mx-px inline-block max-w-full rounded px-0.5 align-middle text-inherit enabled:cursor-pointer enabled:hover:bg-muted/70 disabled:cursor-text",
+					editing && "bg-muted/70 ring-1 ring-primary/50",
+				)}
+			>
+				<StaticMath latex={latex} display={display} />
+			</button>
+			{editing && (
+				<MenuShell anchorRef={chipRef} testid="math-chip-editor" preferredSide="down" align="left" menuClass="w-80 max-w-[calc(100vw-16px)] rounded-lg border bg-popover p-1.5 shadow-xl" onClose={() => { finish(false); return "closed"; }}>
+					<div ref={boxRef} className="flex items-center gap-2">
+						<MathField
+							autoFocus
+							ariaLabel={t.ariaLabel}
+							placeholder={t.placeholder}
+							value={latex}
+							onChange={(next) => { draft.current = next; }}
+							onKeyDownCapture={(event) => {
+								if (event.nativeEvent.isComposing) return;
+								if (event.key === "Escape") {
+									event.preventDefault();
+									event.stopPropagation();
+									controller?.claimEscape(event);
+									finish(false);
+									return;
+								}
+								if (event.key === "Enter" && !event.shiftKey) {
+									event.preventDefault();
+									event.stopPropagation();
+									finish(true);
+								}
+							}}
+							className="lh-math-field-wide block min-w-0 flex-1 text-sm"
+						/>
+						<span aria-hidden className="shrink-0 text-xs text-muted-foreground">{t.editHint}</span>
+					</div>
+				</MenuShell>
+			)}
+		</>
+	);
 }
