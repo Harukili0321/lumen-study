@@ -9,29 +9,45 @@ export type InputToken = ComposerToken | MathToken;
 /** An atomic chip: a quoted file path, a tutor citation link or a formula. */
 export type ChipToken = Exclude<InputToken, { kind: "text" }>;
 
+/** The value's formulas, read over the WHOLE value (a code fence or inline
+ *  code around a path chip still protects what it holds), with offsets. */
+function mathSpans(value: string): MathToken[] {
+	if (!/\$|\\[([]/.test(value)) return [];
+	const spans: MathToken[] = [];
+	let offset = 0;
+	for (const span of readContentSpans(value)) {
+		const end = offset + span.raw.length;
+		if (span.kind === "math" && span.body.trim()) {
+			spans.push({ kind: "math", text: span.raw, latex: span.body.trim(), open: span.open, close: span.close, display: span.display, start: offset, end });
+		}
+		offset = end;
+	}
+	return spans;
+}
+
 /** The editor's tokens (owner, 2026-12-17): the composer's chips, and in the
  *  text between them every formula as a chip of its own, read by the same
- *  rules the transcript renders with. Lossless: the tokens' text joins back
- *  into the value. */
+ *  rules the transcript renders with. A formula that crosses a chip stays
+ *  text. Lossless: the tokens' text joins back into the value. */
 export function parseInputTokens(value: string): InputToken[] {
 	const tokens: InputToken[] = [];
-	const text = (piece: string, start: number) => {
-		if (!piece) return;
+	const text = (start: number, end: number) => {
+		if (end <= start) return;
 		const last = tokens[tokens.length - 1];
-		if (last?.kind === "text" && last.end === start) tokens[tokens.length - 1] = { kind: "text", text: last.text + piece, start: last.start, end: start + piece.length };
-		else tokens.push({ kind: "text", text: piece, start, end: start + piece.length });
+		if (last?.kind === "text" && last.end === start) tokens[tokens.length - 1] = { kind: "text", text: value.slice(last.start, end), start: last.start, end };
+		else tokens.push({ kind: "text", text: value.slice(start, end), start, end });
 	};
+	const formulas = mathSpans(value);
 	for (const part of parseComposerTokens(value)) {
 		if (part.kind !== "text") { tokens.push(part); continue; }
-		if (!/\$|\\[([]/.test(part.text)) { text(part.text, part.start); continue; }
-		let offset = part.start;
-		for (const span of readContentSpans(part.text)) {
-			const end = offset + span.raw.length;
-			if (span.kind === "math" && span.body.trim()) {
-				tokens.push({ kind: "math", text: span.raw, latex: span.body.trim(), open: span.open, close: span.close, display: span.display, start: offset, end });
-			} else text(span.raw, offset);
-			offset = end;
+		let cursor = part.start;
+		for (const formula of formulas) {
+			if (formula.start < part.start || formula.end > part.end) continue;
+			text(cursor, formula.start);
+			tokens.push(formula);
+			cursor = formula.end;
 		}
+		text(cursor, part.end);
 	}
 	return tokens;
 }

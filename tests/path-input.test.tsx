@@ -736,6 +736,16 @@ test("formulas in the text are atomic chips that keep their full source", () => 
 	assert.deepEqual(adjacentPathRange(value, { anchor: end, focus: end }, "backward"), { anchor: first, focus: end });
 });
 
+test("code around a path chip still protects its dollars: formulas are read over the whole value", () => {
+	const fenced = `~~~\n${quoteFilePath("/tmp/a")}\n$x$\n~~~`;
+	assert.deepEqual(parseInputTokens(fenced).map((token) => token.kind), ["text", "path", "text"]);
+	const crossing = `$a ${quoteFilePath("/tmp/b")} b$ then $y$`;
+	const tokens = parseInputTokens(crossing);
+	assert.deepEqual(tokens.map((token) => token.kind), ["text", "path", "text", "math"], "a formula across a chip stays text");
+	assert.equal(tokens.map((token) => token.text).join(""), crossing);
+	for (const token of tokens) assert.equal(crossing.slice(token.start, token.end), token.text);
+});
+
 test("a display formula on its own lines is one chip; plain text has no math tokens", () => {
 	const value = "见下式：\n$$\nE=mc^2\n$$\n完";
 	const math = parseInputTokens(value).filter((token) => token.kind === "math");
