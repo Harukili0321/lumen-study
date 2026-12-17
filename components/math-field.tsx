@@ -270,43 +270,66 @@ export function StaticMath({ latex, display = false, className }: { latex: strin
 	return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/** How a formula edit ended: by its own keys (Enter/Esc: the field takes
+ *  the caret back, after the formula), or by a click elsewhere (the click
+ *  keeps its own target and caret). */
+export type MathChipDone = "key" | "outside";
+
 /** A formula in a text field (owner, 2026-12-17): its `$…$` shown typeset,
  *  atomic like a path chip. A click opens a formula box under it with the
  *  formula: Enter applies the edit (an emptied box removes the formula),
  *  Esc cancels, a click elsewhere applies it. `onDone` gets the new source,
- *  or null for no change; the field puts its caret after the formula. */
-export function MathChip({ latex, display, open: openDelimiter, close, readOnly, onDone }: {
+ *  or null for no change. The field owns `editing`, so an open box survives
+ *  the field repainting its chips. */
+export function MathChip({ latex, display, open: openDelimiter, close, readOnly, editing, onOpen, onDone }: {
 	latex: string;
 	display: boolean;
 	open: string;
 	close: string;
 	readOnly: boolean;
-	onDone: (source: string | null) => void;
+	editing: boolean;
+	onOpen: () => void;
+	onDone: (source: string | null, how: MathChipDone) => void;
 }) {
 	const t = useQuestionDockStrings().formulaRow;
 	const controller = useOptionalInteractionLayers();
 	const chipRef = useRef<HTMLButtonElement>(null);
 	const boxRef = useRef<HTMLDivElement>(null);
-	const [editing, setEditing] = useState(false);
 	const draft = useRef(latex);
-	const finish = (apply: boolean) => {
-		setEditing(false);
+	useEffect(() => { if (editing) draft.current = latex; }, [editing, latex]);
+	/** The edit's new source, or null for none. */
+	const result = (apply: boolean): string | null => {
 		const next = draft.current.trim();
-		if (!apply || next === latex) { onDone(null); return; }
-		onDone(next ? (display ? `${openDelimiter}\n${next}\n${close}` : `${openDelimiter}${next}${close}`) : "");
+		if (!apply || next === latex) return null;
+		return next ? (display ? `${openDelimiter}\n${next}\n${close}` : `${openDelimiter}${next}${close}`) : "";
 	};
-	const finishRef = useRef(finish);
-	finishRef.current = finish;
+	const latest = useRef({ result, onDone });
+	latest.current = { result, onDone };
 	useEffect(() => {
 		if (!editing) return;
 		const onPointerDown = (event: PointerEvent) => {
 			const target = event.target;
-			if (target instanceof Node && (chipRef.current?.contains(target) || boxRef.current?.contains(target))) return;
-			finishRef.current(true);
+			if (!(target instanceof Node) || chipRef.current?.contains(target) || boxRef.current?.contains(target)) return;
+			const { result: read, onDone: done } = latest.current;
+			const source = read(true);
+			const field = chipRef.current?.closest('[role="textbox"]');
+			// Outside this field (another control, a Submit): apply now, so the
+			// click acts on the edited text. Inside it (another formula, the
+			// text): applying repaints the field's chips, which would detach
+			// the click's own target, so apply once the click has landed.
+			if (!field?.contains(target)) { done(source, "outside"); return; }
+			const later = () => {
+				document.removeEventListener("pointerup", later, true);
+				document.removeEventListener("pointercancel", later, true);
+				setTimeout(() => done(source, "outside"), 0);
+			};
+			document.addEventListener("pointerup", later, true);
+			document.addEventListener("pointercancel", later, true);
 		};
 		document.addEventListener("pointerdown", onPointerDown, true);
 		return () => document.removeEventListener("pointerdown", onPointerDown, true);
 	}, [editing]);
+	const finish = (apply: boolean) => onDone(result(apply), "key");
 	return (
 		<>
 			<button
@@ -320,8 +343,7 @@ export function MathChip({ latex, display, open: openDelimiter, close, readOnly,
 				onPointerDown={(event) => event.preventDefault()}
 				onClick={() => {
 					if (readOnly || editing) return;
-					draft.current = latex;
-					setEditing(true);
+					onOpen();
 				}}
 				className={cn(
 					"lh-math-chip mx-px inline-block max-w-full rounded px-0.5 align-middle text-inherit enabled:cursor-pointer enabled:hover:bg-muted/70 disabled:cursor-text",
