@@ -597,13 +597,14 @@ const Thumbnail = memo(function Thumbnail({ number, size, getPage, railRef, curr
 });
 
 /** The box at a clicked spot: the close-up the side model will see, then the question. */
-function SpotPopover({ spot, onAsk, onClose }: {
+export function SpotPopover({ spot, onAsk, onClose }: {
 	spot: Spot;
 	onAsk: (text: string) => Promise<boolean>;
 	onClose: () => void;
 }) {
 	const t = usePdfReaderStrings();
 	const controller = useInteractionLayers();
+	const rootRef = useRef<HTMLDivElement>(null);
 	const areaRef = useRef<HTMLTextAreaElement>(null);
 	const anchorRef = useRef<HTMLElement | null>(null);
 	const [draft, setDraft] = useState("");
@@ -614,8 +615,20 @@ function SpotPopover({ spot, onAsk, onClose }: {
 	const marker = () => document.querySelector<HTMLElement>(`[data-pdf-pin="${spot.threadId}"]`);
 	useLayoutEffect(() => { anchorRef.current = marker(); });
 	const ready = spot.cut !== undefined && spot.cut !== "failed";
-	// The shell lands focus in the box and closes it on Escape or a click
-	// outside (a click on another spot then opens a new box there).
+	// The shell lands focus in the box and closes it on Escape; a press
+	// outside closes it here, as the figure comment box does (a click on
+	// another spot then opens a new box there). An open box is the
+	// foreground popup, so left open it made the lesson's question dock
+	// ignore Submit until the app restarted (2026-12-17).
+	useEffect(() => {
+		const onPointerDown = (event: PointerEvent) => {
+			const box = rootRef.current?.closest<HTMLElement>("[data-lh-menu]") ?? rootRef.current;
+			if (event.target instanceof Node && box?.contains(event.target)) return;
+			if (isInteractionScopeEligible(box, controller)) onCloseRef.current();
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		return () => document.removeEventListener("pointerdown", onPointerDown);
+	}, [controller]);
 	const send = async () => {
 		if (busy || !draft.trim() || !ready) return;
 		setBusy(true);
@@ -627,7 +640,7 @@ function SpotPopover({ spot, onAsk, onClose }: {
 	return (
 		<MenuShell testid="pdf-spot-popover" anchorRef={anchorRef} getAnchorRect={() => marker()?.getBoundingClientRect() ?? null} preferredSide="down" align="left"
 			menuClass="w-80 rounded-xl border bg-popover p-2 text-sm shadow-xl" onClose={() => { onCloseRef.current(); return "closed"; }}>
-			<div role="dialog" aria-label={t.askAboutSpot(spot.page)} className="flex flex-col gap-2">
+			<div ref={rootRef} role="dialog" aria-label={t.askAboutSpot(spot.page)} className="flex flex-col gap-2">
 				<span className="font-ui text-xs text-muted-foreground">{t.page(spot.page)}</span>
 				<div className="flex h-28 items-center justify-center overflow-hidden rounded-md border bg-white">
 					{spot.cut === undefined ? <span role="status" className="font-ui text-xs text-muted-foreground">{t.preparing}</span>

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileTextIcon } from "lucide-react";
 import { pdfLabel } from "@/src/core";
 import { cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
 import { MenuShell } from "@/components/menu-shell";
+import { useInteractionLayers } from "@/components/interaction-layers";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import type { PdfReaderApi } from "./pdf-reader-context";
 import { usePdfReaderStrings } from "@/components/i18n/pdf-reader";
@@ -17,6 +18,22 @@ export function PdfFilesButton({ api }: { api: PdfReaderApi }) {
 	const t = usePdfReaderStrings();
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
+	const interactions = useInteractionLayers();
+	// A press outside the menu closes it, as the app's other menus do. An
+	// open menu is the foreground popup, so left open it made the lesson's
+	// question dock ignore Submit (2026-12-17).
+	useEffect(() => {
+		if (!open) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const menu = document.querySelector<HTMLElement>('[data-testid="pdf-files-menu"]');
+			if (!interactions.isElementEligible(menu)) return;
+			const target = event.target as Node;
+			if (menu?.contains(target) || buttonRef.current?.contains(target)) return;
+			setOpen(false);
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		return () => document.removeEventListener("pointerdown", onPointerDown);
+	}, [open, interactions]);
 	if (api.pdfs.length === 0) return null;
 	return (
 		<>
