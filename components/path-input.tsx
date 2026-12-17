@@ -4,6 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { FilePathChip } from "./file-path-chip";
 import { CitationChip } from "./citation-chip";
+import { MathChip } from "./math-field";
 import { actionForBinding, eventBinding, kbdEventForAction } from "@/src/core";
 import { cn } from "../lib/utils";
 import type { ImageContent } from "@earendil-works/pi-ai";
@@ -49,6 +50,9 @@ export type PathInputProps = Omit<React.HTMLAttributes<HTMLDivElement>, "childre
 type Controller = {
 	external: (value: string) => void;
 	remember: () => void;
+	/** A formula chip's edit: its new source ("" removes it), or null for
+	 *  none; either way the field gets the caret back after it. */
+	replaceToken: (start: number, previous: string, source: string | null) => void;
 };
 
 /**
@@ -339,6 +343,19 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		}
 		controllerRef.current = {
 			remember,
+			replaceToken(start, previous, source) {
+				const keep = { ...saved };
+				root.focus();
+				const found = composing.current ? null : locateToken(current, start, previous);
+				if (!found) { saved = keep; restorePathSelection(root, saved); return; }
+				if (source === null || callbacks.current.readOnly) {
+					saved = { anchor: found.end, focus: found.end };
+					restorePathSelection(root, saved);
+					return;
+				}
+				const caret = found.start + source.length;
+				change({ value: current.slice(0, found.start) + source + current.slice(found.end), selection: { anchor: caret, focus: caret } });
+			},
 			external(next) {
 				next = normalizePathInputValue(next, callbacks.current.singleLine);
 				if (composing.current) { pendingExternal = next; return; }
@@ -422,6 +439,9 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		>{initial.current.value}</div>
 		{chips.map(({ host, token }) => createPortal(token.kind === "path"
 			? <FilePathChip path={token.path} contentEditable={false} />
-			: <CitationChip citation={token.citation} variant="composer" contentEditable={false} source={{ start: token.start, end: token.end, link: token.text, host }} />, host))}
+			: token.kind === "math"
+				? <MathChip latex={token.latex} display={token.display} open={token.open} close={token.close} readOnly={readOnly}
+					onDone={(source) => controllerRef.current?.replaceToken(token.start, token.text, source)} />
+				: <CitationChip citation={token.citation} variant="composer" contentEditable={false} source={{ start: token.start, end: token.end, link: token.text, host }} />, host))}
 	</>;
 });

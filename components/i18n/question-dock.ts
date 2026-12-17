@@ -141,6 +141,8 @@ const en = {
 		ariaLabel: "Formula",
 		placeholder: "Formula — / fraction, sqrt root, ^ power",
 		hint: "↵ insert · esc cancel",
+		editHint: "↵ apply · esc cancel",
+		chip: (latex: string) => `Formula ${latex} — click to edit`,
 	},
 	blank: (n: number) => `Blank ${n}`,
 	/** One cell of the answer table, spoken: its row and its column's heading. */
@@ -273,6 +275,8 @@ const zh: QuestionDockStrings = {
 		ariaLabel: "公式",
 		placeholder: "公式：/ 分数，sqrt 根号，^ 乘方",
 		hint: "↵ 插入 · esc 取消",
+		editHint: "↵ 修改 · esc 取消",
+		chip: (latex) => `公式 ${latex}，点击修改`,
 	},
 	blank: (n) => `第 ${n} 空`,
 	tableCell: (row, column) => `第 ${row} 行，${column}`,

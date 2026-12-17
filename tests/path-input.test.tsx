@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PathInput, INSERT_CITATION_EVENT, INSERT_FILE_PATHS_EVENT, UPDATE_CITATION_EVENT } from "../components/path-input.tsx";
 import {
 	PATH_CARET_ATTRIBUTE, PATH_SOURCE_ATTRIBUTE, PathInputHistory, adjacentPathRange, atomicPathRange,
-	insertCitation, insertFilePaths, normalizePathEdit, normalizePathInputValue, pathInputOffset, pathInputPoint, pathInputStaticRange, readPathInput,
+	insertCitation, insertFilePaths, normalizePathEdit, parseInputTokens, normalizePathInputValue, pathInputOffset, pathInputPoint, pathInputStaticRange, readPathInput,
 	readPathSelection, renderPathInput, replacePathSelection, restorePathSelection,
 } from "../components/path-input-dom.ts";
 import { quoteFilePath } from "../src/core/file-paths.ts";
@@ -709,6 +709,53 @@ test("Backspace after a citation chip deletes the whole link", async () => {
 	const link = citationLink("q");
 	const f = await fixture(`a ${link}`);
 	f.select(2 + link.length);
+	await f.event("keydown", { key: "Backspace" });
+	assert.equal(f.value, "a ");
+});
+
+// ─── formulas ────────────────────────────────────────────────────────────────
+
+test("formulas in the text are atomic chips that keep their full source", () => {
+	const root = editor();
+	const value = `设 $b=\\frac{\\lambda}{2n\\theta}$，且 \\(x^2\\) ${quoteFilePath("/a $x$.pdf")} 价格 \\$5 和 $ $ 与 \`$code$\` 未闭合 $y`;
+	const tokens = parseInputTokens(value);
+	assert.equal(tokens.map((token) => token.text).join(""), value);
+	for (const token of tokens) assert.equal(value.slice(token.start, token.end), token.text);
+	const math = tokens.filter((token) => token.kind === "math");
+	assert.deepEqual(math.map((token) => token.kind === "math" && [token.latex, token.open, token.close]), [
+		["b=\\frac{\\lambda}{2n\\theta}", "$", "$"],
+		["x^2", "\\(", "\\)"],
+	]);
+	const hosts = renderPathInput(root, value);
+	assert.deepEqual(hosts.map(({ token }) => token.kind), ["math", "math", "path"]);
+	for (const { host } of hosts) host.textContent = "typeset";
+	assert.equal(readPathInput(root), value);
+	const first = value.indexOf("$b");
+	const end = value.indexOf("，");
+	assert.deepEqual(atomicPathRange(value, { anchor: first + 3, focus: first + 3 }), { start: first, end });
+	assert.deepEqual(adjacentPathRange(value, { anchor: end, focus: end }, "backward"), { anchor: first, focus: end });
+});
+
+test("a display formula on its own lines is one chip; plain text has no math tokens", () => {
+	const value = "见下式：\n$$\nE=mc^2\n$$\n完";
+	const math = parseInputTokens(value).filter((token) => token.kind === "math");
+	assert.equal(math.length, 1);
+	assert.equal(math[0]!.kind === "math" && math[0]!.display, true);
+	assert.equal(math[0]!.text, "$$\nE=mc^2\n$$");
+	assert.deepEqual(parseInputTokens("no formulas here"), [{ kind: "text", text: "no formulas here", start: 0, end: 16 }]);
+});
+
+test("a typed formula becomes a typeset chip once closed, and Backspace removes it whole", async () => {
+	const f = await fixture("");
+	await f.nativeText("a $x");
+	assert.equal(f.root.querySelector("[data-testid='math-chip']"), null);
+	await f.nativeText("a $x^2$");
+	assert.equal(f.value, "a $x^2$");
+	const chip = f.root.querySelector("[data-testid='math-chip']");
+	assert.ok(chip);
+	assert.ok(chip.querySelector(".katex"));
+	assert.equal(readPathInput(f.root), "a $x^2$");
+	f.select(7);
 	await f.event("keydown", { key: "Backspace" });
 	assert.equal(f.value, "a ");
 });

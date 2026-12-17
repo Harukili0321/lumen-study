@@ -1,10 +1,40 @@
-import { parseComposerTokens, quoteFilePath, type ComposerToken } from "@/src/core";
+import { parseComposerTokens, quoteFilePath, readContentSpans, type ComposerToken } from "@/src/core";
 
 /** Tokens store their complete source, not their abbreviated visual label.
- *  Both token kinds (file paths, tutor citations) use this one attribute. */
+ *  Every token kind (file paths, tutor citations, formulas) uses this one attribute. */
 export const PATH_SOURCE_ATTRIBUTE = "data-file-path-source";
-/** An atomic chip: a quoted file path or a tutor citation link. */
-export type ChipToken = Exclude<ComposerToken, { kind: "text" }>;
+/** A formula in the text (`$…$`, `\(…\)`, `$$…$$`), by the transcript's own rules. */
+export type MathToken = { kind: "math"; text: string; latex: string; open: string; close: string; display: boolean; start: number; end: number };
+export type InputToken = ComposerToken | MathToken;
+/** An atomic chip: a quoted file path, a tutor citation link or a formula. */
+export type ChipToken = Exclude<InputToken, { kind: "text" }>;
+
+/** The editor's tokens (owner, 2026-12-17): the composer's chips, and in the
+ *  text between them every formula as a chip of its own, read by the same
+ *  rules the transcript renders with. Lossless: the tokens' text joins back
+ *  into the value. */
+export function parseInputTokens(value: string): InputToken[] {
+	const tokens: InputToken[] = [];
+	const text = (piece: string, start: number) => {
+		if (!piece) return;
+		const last = tokens[tokens.length - 1];
+		if (last?.kind === "text" && last.end === start) tokens[tokens.length - 1] = { kind: "text", text: last.text + piece, start: last.start, end: start + piece.length };
+		else tokens.push({ kind: "text", text: piece, start, end: start + piece.length });
+	};
+	for (const part of parseComposerTokens(value)) {
+		if (part.kind !== "text") { tokens.push(part); continue; }
+		if (!/\$|\\[([]/.test(part.text)) { text(part.text, part.start); continue; }
+		let offset = part.start;
+		for (const span of readContentSpans(part.text)) {
+			const end = offset + span.raw.length;
+			if (span.kind === "math" && span.body.trim()) {
+				tokens.push({ kind: "math", text: span.raw, latex: span.body.trim(), open: span.open, close: span.close, display: span.display, start: offset, end });
+			} else text(span.raw, offset);
+			offset = end;
+		}
+	}
+	return tokens;
+}
 export type ChipHost = { host: HTMLElement; token: ChipToken };
 /** Presentation-only line box for the caret after a final model newline. */
 export const PATH_CARET_ATTRIBUTE = "data-file-path-caret";
@@ -147,7 +177,7 @@ export function renderPathInput(root: HTMLElement, value: string): ChipHost[] {
 	const document = root.ownerDocument;
 	const fragment = document.createDocumentFragment();
 	const chips: ChipHost[] = [];
-	for (const part of parseComposerTokens(value)) {
+	for (const part of parseInputTokens(value)) {
 		if (part.kind === "text") {
 			fragment.append(document.createTextNode(part.text));
 		} else {
@@ -185,7 +215,7 @@ export function atomicPathRange(value: string, selection: TextSelection): { star
 	const clamped = clampPathSelection(value, selection);
 	let start = Math.min(clamped.anchor, clamped.focus);
 	let end = Math.max(clamped.anchor, clamped.focus);
-	for (const part of parseComposerTokens(value)) {
+	for (const part of parseInputTokens(value)) {
 		if (part.kind === "text") continue;
 		if (start > part.start && start < part.end) start = part.start;
 		if (end > part.start && end < part.end) end = part.end;
@@ -231,7 +261,7 @@ export function locateToken(value: string, start: number, source: string): { sta
 export function adjacentPathRange(value: string, selection: TextSelection, direction: "backward" | "forward"): TextSelection | null {
 	if (selection.anchor !== selection.focus) return selection;
 	const caret = selection.focus;
-	for (const part of parseComposerTokens(value)) {
+	for (const part of parseInputTokens(value)) {
 		if (part.kind !== "text" && (direction === "backward" ? caret > part.start && caret <= part.end : caret >= part.start && caret < part.end)) {
 			return { anchor: part.start, focus: part.end };
 		}
