@@ -385,7 +385,8 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 							<div
 								key={opt.index}
 								className={cn(
-									"flex items-center gap-2.5 rounded-lg border border-border/80 px-3.5 py-2 transition-colors",
+									// The dark edge as on the question card (question-dock's QC_OPTION_ROW).
+									"flex items-center gap-2.5 rounded-lg border border-border/80 px-3.5 py-2 transition-colors dark:border-foreground/20!",
 									sel && key && "border-success/65 bg-success/12",
 									sel && !key && isQuiz && "border-error/65 bg-error/12",
 									sel && !isQuiz && "border-primary bg-accent",
@@ -394,7 +395,7 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId, sourceMes
 								)}
 								style={delay !== undefined ? { "--lh-tint-delay": `${delay + 160}ms` } as CSSProperties : undefined}
 							>
-								{letter && <span data-option-letter={letter} className="w-3.5 shrink-0 text-center text-[13px] font-semibold text-foreground/65">{letter}</span>}
+								{letter && <span data-option-letter={letter} className="w-3.5 shrink-0 text-center text-[13px] font-semibold text-foreground/80">{letter}</span>}
 								{isQuiz && (
 									// Zapf-Dingbats-derived SVG outlines — the exact LaTeX \ding{51}/
 									// \ding{55} hand-drawn shapes (owner, round 6); see ui/glyph-mark.

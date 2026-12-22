@@ -7,6 +7,7 @@ import { ToolCallCard } from "@/components/artifacts/tool-call-card";
 import { FIGURE_WINDOW_BUTTON, FigureWindowRow, useFigureWindow, type FigureWindowBodyProps } from "@/components/figure-window-context";
 import { containSize, imageBaseName as baseName, imageItemKey, imageItemName, isShowImageDetails, type FigureWindowImage } from "@/components/figure-window-items";
 import type { ArtifactPartProps, ImageSnapshot, ShowImageDetails } from "@/src/core";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { useImageSnapshot } from "./use-image-snapshot";
 
 /**
@@ -35,12 +36,13 @@ export function imageSvgDocument(image: ImageSnapshot): string {
 
 export function ImageCard({ part }: ArtifactPartProps) {
 	const windowApi = useFigureWindow();
+	const t = useTranscriptCardStrings().image;
 	if (part.state !== "output-available") return <ToolCallCard part={part} />;
 	const image = part.output;
 	if (!isShowImageDetails(image)) {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-				Image shown, but it could not be displayed.
+				{t.unreadable}
 			</div>
 		);
 	}
@@ -58,11 +60,12 @@ export function ImageCard({ part }: ArtifactPartProps) {
 /** The picture in the figure window: scaled to fit, never past its own
  *  pixels; download and fullscreen ride the title bar. */
 export function ImageWindowBody({ item, stage, layout }: FigureWindowBodyProps<FigureWindowImage>) {
+	const { image: t, openFullscreen } = useTranscriptCardStrings();
 	const { image, failed } = useImageSnapshot(item.details.snapshotId);
 	const overlay = useSessionMermaid();
 	if (!image) {
 		return layout({
-			body: <div className="p-4 text-sm text-muted-foreground" role="status">{failed ? "Image snapshot could not be loaded." : "Loading image…"}</div>,
+			body: <div className="p-4 text-sm text-muted-foreground" role="status">{failed ? t.loadFailed : t.loading}</div>,
 		});
 	}
 	const save = () => {
@@ -73,11 +76,11 @@ export function ImageWindowBody({ item, stage, layout }: FigureWindowBodyProps<F
 	return layout({
 		controls: (
 			<>
-				<button type="button" aria-label="Download image" title="Download image" data-testid="image-download" onClick={save} className={FIGURE_WINDOW_BUTTON}>
+				<button type="button" aria-label={t.download} title={t.download} data-testid="image-download" onClick={save} className={FIGURE_WINDOW_BUTTON}>
 					<DownloadIcon className="size-3.5" />
 				</button>
 				{overlay && (
-					<button type="button" aria-label="Open image fullscreen" title="Open fullscreen" data-testid="image-open"
+					<button type="button" aria-label={t.fullscreen} title={openFullscreen} data-testid="image-open"
 						onClick={() => overlay.openFigure(imageSvgDocument(image), false)} className={FIGURE_WINDOW_BUTTON}>
 						<MaximizeIcon className="size-3.5" />
 					</button>
@@ -105,13 +108,15 @@ export function ImageWindowBody({ item, stage, layout }: FigureWindowBodyProps<F
 }
 
 function StoredImageCard({ details }: { details: ShowImageDetails }) {
+	const t = useTranscriptCardStrings().image;
 	const { image, failed } = useImageSnapshot(details.snapshotId);
-	if (!image) return <div className="my-4 text-sm text-muted-foreground" role="status">{failed ? "Image snapshot could not be loaded." : "Loading image…"}</div>;
+	if (!image) return <div className="my-4 text-sm text-muted-foreground" role="status">{failed ? t.loadFailed : t.loading}</div>;
 	return <ImagePresentation image={{ ...image, path: details.path, caption: details.caption }} />;
 }
 
 /** Resolved presentation shared by inline display, download and fullscreen. */
 export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowImageDetails, "path" | "caption"> }) {
+	const { image: t, openFullscreen } = useTranscriptCardStrings();
 	const overlay = useSessionMermaid();
 	const save = () => {
 		const bytes = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
@@ -136,7 +141,7 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 			</div>
 			<figcaption className="mt-2 flex w-0 min-w-full items-start justify-between gap-2">
 				<div className="flex min-w-0 items-baseline gap-2">
-					<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">Image</span>
+					<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t.label}</span>
 					{image.caption && (
 						<span className="text-sm text-muted-foreground" data-testid="image-caption">
 							{image.caption}
@@ -146,8 +151,8 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 				<div className="flex shrink-0 items-center gap-1.5">
 					<button
 						type="button"
-						aria-label="Download image"
-						title="Download image"
+						aria-label={t.download}
+						title={t.download}
 						onClick={save}
 						data-testid="image-download"
 						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -157,8 +162,8 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 					{overlay && (
 						<button
 							type="button"
-							aria-label="Open image fullscreen"
-							title="Open fullscreen"
+							aria-label={t.fullscreen}
+							title={openFullscreen}
 							onClick={() => overlay.openFigure(imageSvgDocument(image), false)}
 							data-testid="image-open"
 							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

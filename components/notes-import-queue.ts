@@ -1,5 +1,6 @@
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BYTES, validNotesPath } from "@/lib/notes-import-limits";
 import { currentNotesImportStrings, type NotesImportStrings } from "@/components/i18n/notes-import";
+import { serverText } from "@/components/i18n/server-text";
 import type { NotesImportResult } from "./notes-import";
 
 export const notesPath = (file: File): string => file.webkitRelativePath || file.name;
@@ -87,8 +88,8 @@ export function createNotesImportQueue(
 	const record = (index: number, r: NotesImportResult) => {
 		if (!r.ok) {
 			const details = [r.provider, r.missing?.join(", "), r.slots?.join(", ")].filter(Boolean);
-			failures.set(index, `${r.filePath}: ${r.error}${r.code ? `\n${[r.code, ...details].join(" — ")}` : ""}`);
-		} else if (r.notice) notices.set(index, `${r.filePath}: ${r.notice}`);
+			failures.set(index, `${r.filePath}: ${serverText(r.error ?? "")}${r.code ? `\n${[r.code, ...details].join(" — ")}` : ""}`);
+		} else if (r.notice) notices.set(index, `${r.filePath}: ${serverText(r.notice)}`);
 	};
 	// Normalize a synchronously throwing transport to the same async settlement.
 	const send = async (file: File, projectId?: string, options?: NotesImportPostOptions) => post([file], projectId, options);
@@ -104,7 +105,7 @@ export function createNotesImportQueue(
 					if (r.ocr && ocrTransport) offers.set(index, { index, filePath: r.filePath, ...r.ocr, file, ...(projectId === undefined ? {} : { projectId }) });
 				} catch (error) {
 					// Never retry an ambiguous response: the merge may have committed.
-					failures.set(index, `${notesPath(file)}: ${error instanceof Error ? error.message : String(error)}`);
+					failures.set(index, `${notesPath(file)}: ${serverText(error instanceof Error ? error.message : String(error))}`);
 				} finally {
 					active--;
 					pump();
@@ -163,7 +164,7 @@ export function createNotesImportQueue(
 					if (!r) throw new Error(strings().invalidResponse);
 					record(index, r);
 				} catch (error) {
-					failures.set(index, `${offer.filePath}: ${error instanceof Error ? error.message : String(error)}`);
+					failures.set(index, `${offer.filePath}: ${serverText(error instanceof Error ? error.message : String(error))}`);
 				} finally {
 					clearInterval(timer);
 					runs.delete(index);

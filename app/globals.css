@@ -611,6 +611,15 @@ body {
 	padding: 0;
 	margin: 0;
 }
+/* The one-line question teaser (components/question-preview.tsx) clips at its
+ * own slot and cuts before a formula taller than it: the glyph room would
+ * make every formula measure too tall. */
+[data-session-surface] [data-question-preview] .katex {
+	padding: 0;
+	margin: 0;
+	max-width: 100%;
+	overflow: hidden;
+}
 
 /* ============================================================
  * Chrome melt (owner wave, 2026-09-19) — tables and code blocks stop
@@ -712,7 +721,7 @@ body {
 /* Keep glyph advances (including fallback emoji) consistent between the
    scaled plan and its unscaled label probe. Leave the HTML line breaker
    and other SVGs alone. */
-:is(svg[aria-label="Plan diagram"], svg[data-plan-probe]) text {
+:is(svg[data-plan-diagram], svg[data-plan-probe]) text {
 	text-rendering: geometricPrecision;
 }
 
@@ -1242,7 +1251,12 @@ body {
 }
 .lh-electron .lh-wco-floating {
 	right: calc(0.5rem + var(--lh-wco-right, 0px));
-	max-width: max(0px, calc(100% - 5.5rem - var(--lh-wco-right, 0px)));
+	max-width: max(0px, calc(100% - 6.75rem - var(--lh-wco-right, 0px)));
+}
+/* With the sidebar closed on macOS its toggle starts after the traffic
+   lights, so the floating row also leaves their gutter free. */
+.lh-electron[data-lh-platform="darwin"]:has(.lh-closed-toggle) .lh-wco-floating {
+	max-width: max(0px, calc(100% - 6.75rem - var(--lh-traffic-lights-width) / var(--lh-zoom)));
 }
 
 /* A closed graph rail starts below the floating toggle/native lights band.

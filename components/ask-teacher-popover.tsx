@@ -100,7 +100,7 @@ export function AskTeacherPopover({ target, onSend, onClose }: {
 		<MenuShell testid="ask-teacher-popover" anchorRef={anchorRef} getAnchorRect={getAnchorRect} preferredSide="down" align="right"
 			menuClass="w-80 rounded-xl border bg-popover p-2 text-sm shadow-xl" onClose={() => { onCloseRef.current(); return "closed"; }}>
 			<div ref={rootRef} role="dialog" aria-label={t.askAboutSelection} className="flex flex-col gap-2">
-				<blockquote data-testid="ask-teacher-quote" className="line-clamp-3 border-l-2 border-border pl-2 text-xs italic text-muted-foreground">{target.citation.text}</blockquote>
+				<blockquote data-testid="ask-teacher-quote" className="line-clamp-3 border-l-2 border-border pl-2 text-xs text-muted-foreground">{target.citation.text}</blockquote>
 				<CitationCommentEditor
 					initial=""
 					copy={copy}

@@ -57,7 +57,7 @@ describe("desktop development startup", () => {
 		const electron = {
 			app: {
 				setName() {}, getPath: () => "/fixture/LearnHarness", setPath() {},
-				requestSingleInstanceLock: () => false, quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {},
+				requestSingleInstanceLock: () => false, quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {}, getLocale: () => "en-US",
 			},
 			BrowserWindow: FakeWindow,
 			nativeTheme: { themeSource: "system" },
@@ -114,7 +114,7 @@ describe("desktop appearance boot and IPC", () => {
 			require: (id: string) => {
 				if (id === "electron") return {
 					app: { setName() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
-						quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {} },
+						quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {}, getLocale: () => "en-US" },
 					BrowserWindow: FakeWindow, nativeTheme,
 					Menu: { buildFromTemplate() {}, setApplicationMenu() {} },
 					ipcMain: { handle() {}, on: (name: string, fn: (event: unknown, value: unknown) => void) => handlers.set(name, fn) },

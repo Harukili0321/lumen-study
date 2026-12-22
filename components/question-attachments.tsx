@@ -199,7 +199,7 @@ function Caption({ caption, note }: { caption?: string; note?: string }) {
 		<div className="mt-1 text-xs text-muted-foreground">
 			{caption}
 			{caption && note ? " · " : ""}
-			{note && <span className="italic">{note}</span>}
+			{note}
 		</div>
 	);
 }

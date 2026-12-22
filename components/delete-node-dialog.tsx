@@ -5,6 +5,7 @@ import { HostDialog } from "@/components/host-dialog";
 import { useProject } from "@/components/project-context";
 import { projectFetch } from "@/components/project-fetch";
 import { useGraphStrings } from "@/components/i18n/graph";
+import { useServerText } from "@/components/i18n/server-text";
 
 /** The 409 extraction_running line (owner phrasing, node interlude):
  *  the server's error names the extraction; the ACTIVITY DOCK is the
@@ -52,6 +53,7 @@ export function DeleteNodeBody({
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
 }) {
 	const t = useGraphStrings();
+	const said = useServerText();
 	const frame = (
 		<div
 			role="dialog"
@@ -101,7 +103,7 @@ export function DeleteNodeBody({
 					className="mt-3 rounded-sm border border-border/60 px-3 py-2 text-xs"
 				>
 					<span className="text-foreground">
-						{failure.code === "extraction_running" ? t.extractionRunning : failure.error}
+						{failure.code === "extraction_running" ? t.extractionRunning : said(failure.error)}
 					</span>
 					<button
 						type="button"

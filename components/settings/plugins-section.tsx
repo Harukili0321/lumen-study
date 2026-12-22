@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsCard, SettingsRow, SettingsSection, Toggle } from "./controls";
 import { OnlineDot } from "./usage-meters";
 import { useSettingsStrings } from "./strings";
+import { serverText } from "@/components/i18n/server-text";
 
 export const PLUGIN_TRUST_WARNING = "Only enable plugins you trust. Plugins run trusted local code with broad file and network access; they are not sandboxed. A broken plugin may require restarting Lumen Study.";
 
@@ -42,9 +43,9 @@ export function PluginsSection({ onOpenSettings, origin = "community" }: { onOpe
 				</div>
 			</div>
 		</SettingsCard>
-		{snapshot.conflicts.map(conflict => <p role="alert" key={conflict.id} className="break-words text-xs text-destructive">{conflict.error}</p>)}
+		{snapshot.conflicts.map(conflict => <p role="alert" key={conflict.id} className="break-words text-xs text-destructive">{serverText(conflict.error, s.locale)}</p>)}
 		</>}
-		{snapshot.error && <p role="alert" className="text-xs text-destructive">{snapshot.error}</p>}
+		{snapshot.error && <p role="alert" className="text-xs text-destructive">{serverText(snapshot.error, s.locale)}</p>}
 		{snapshot.loading ? <p role="status" className="px-1 text-xs text-muted-foreground">{s.loadingPlugins}</p>
 			: plugins.length === 0 ? <p className="px-1 text-xs text-muted-foreground">{core ? s.pluginNoneCore : s.pluginNoneCommunity}</p>
 				: <SettingsCard>{plugins.map(plugin => <PluginRow key={plugin.info.id} plugin={plugin}
@@ -75,6 +76,6 @@ function PluginRow({ plugin, onSettings }: { plugin: FrontendPlugin; onSettings:
 				<Toggle label={s.pluginEnable(name)} checked={info.enabled} disabled={!manager || plugin.busy || snapshot.refreshing || (!info.manifest && !info.enabled)} onChange={enabled => void manager?.setEnabled(info.id, enabled)} />
 			</div>
 		</SettingsRow>
-		{plugin.error && <p role="alert" className="px-4 pb-3 break-words text-xs text-destructive">{plugin.error}</p>}
+		{plugin.error && <p role="alert" className="px-4 pb-3 break-words text-xs text-destructive">{serverText(plugin.error, s.locale)}</p>}
 	</div>;
 }

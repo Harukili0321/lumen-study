@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isPluginShortcutBinding, preparePluginShortcut, pluginShortcutId, pluginShortcutScopesOverlap, pluginShortcutMatches, resolvePluginShortcuts, type PluginShortcutCandidate } from "../src/core/plugin-shortcuts.ts";
+import { appChromeStrings } from "../components/i18n/app-chrome.ts";
+import { pluginShortcutScopeLabel } from "../components/plugin-shortcuts.tsx";
 
 const candidate = (pluginId: string, actionId = "draw", scope: unknown = { sessions: ["teaching", "practice"] }, binding = "mod+shift+d"): PluginShortcutCandidate => ({
 	id: pluginShortcutId(pluginId, actionId), pluginId, actionId, name: actionId, pluginName: pluginId,
@@ -59,4 +61,16 @@ test("nonoverlapping shortcuts share chords; clear differs from reset; corrupt o
 	assert.equal(resolvePluginShortcuts([one], { [one.id]: "" }, core)[0]!.status, "unbound");
 	assert.equal(resolvePluginShortcuts([one], {}, core)[0]!.status, "active");
 	assert.equal(resolvePluginShortcuts([one], { [one.id]: "tab" }, core)[0]!.status, "invalid");
+});
+
+test("where a shortcut works and why it is off are said in the app's language", () => {
+	const zh = appChromeStrings("zh");
+	const one = candidate("one"), two = candidate("two"), blocked = candidate("one", "pen", "app", "mod+d");
+	const reasonOf = (entries: PluginShortcutCandidate[]) => resolvePluginShortcuts(entries, {}, core, zh.shortcutReason)[0]!.reason;
+	assert.equal(reasonOf([blocked]), "和应用的快捷键冲突：Toggle dictation");
+	assert.equal(reasonOf([one, two]), "和“two · draw”冲突");
+	assert.equal(pluginShortcutScopeLabel(one, zh), "讲解 · 练习");
+	assert.equal(pluginShortcutScopeLabel(candidate("one", "v", { views: ["board"] }), zh), "页面：board");
+	assert.equal(pluginShortcutScopeLabel(one), "Teaching · Practice");
+	assert.equal(pluginShortcutScopeLabel(blocked), "App-wide");
 });

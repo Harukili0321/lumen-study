@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquarePlusIcon } from "lucide-react";
-import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
+import { documentLocale } from "@/components/i18n/document-locale";
+import { useHomeStrings } from "@/components/i18n/home";
+import { transcriptCardStrings, useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { PathText } from "@/components/file-path-chip";
 import { SessionStarter } from "@/components/start-session";
 import { useProject } from "@/components/project-context";
@@ -14,7 +16,7 @@ import { parseStartSessionDetails, startSessionOpeningMessage, type ArtifactPart
  *  /chat/<id> target. A fresh starter per call: every click makes another
  *  session. `projectId` is the offering session's project. */
 export async function startOfferedSession(details: StartSessionDetails, fetchLike: typeof fetch, projectId?: string): Promise<string> {
-	return new SessionStarter().start({ title: startSessionOpeningMessage(details), ...(projectId ? { projectId } : {}) }, fetchLike);
+	return new SessionStarter().start({ title: startSessionOpeningMessage(details, transcriptCardStrings(documentLocale()).offer.opening), ...(projectId ? { projectId } : {}) }, fetchLike);
 }
 
 /**
@@ -29,6 +31,8 @@ export function StartSessionCard({ part }: ArtifactPartProps) {
 }
 
 function StartSessionView({ details }: { details: StartSessionDetails }) {
+	const t = useTranscriptCardStrings().offer;
+	const { openingFailure } = useHomeStrings();
 	const router = useRouter();
 	// The card is only visible inside its own session, whose project is current.
 	const { current: projectId } = useProject();
@@ -48,7 +52,7 @@ function StartSessionView({ details }: { details: StartSessionDetails }) {
 		<div data-testid="start-session-card" className="my-3 rounded-xl border bg-card/60 p-3">
 			<div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				<MessageSquarePlusIcon aria-hidden="true" className="size-3.5 text-primary" />
-				<span>New session</span>
+				<span>{t.session}</span>
 			</div>
 			<p className="text-sm font-medium">{details.topic}</p>
 			{details.materials.length > 0 && (
@@ -57,19 +61,20 @@ function StartSessionView({ details }: { details: StartSessionDetails }) {
 				</div>
 			)}
 			<details className="mt-2">
-				<summary className="cursor-pointer text-xs text-muted-foreground">Opening message</summary>
-				<p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{startSessionOpeningMessage(details)}</p>
+				<summary className="cursor-pointer text-xs text-muted-foreground">{t.message}</summary>
+				<p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{startSessionOpeningMessage(details, t.opening)}</p>
 			</details>
 			<div className="mt-3 flex items-center gap-3">
 				<button
 					type="button"
+					data-lh-primary=""
 					disabled={busy}
 					onClick={start}
 					className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-opacity enabled:hover:opacity-90 disabled:opacity-60"
 				>
-					{busy ? "Starting…" : "Start session"}
+					{busy ? t.starting : t.startSession}
 				</button>
-				{failed && <span role="alert" className="text-xs text-error">{OPENING_PROMPT_FAILURE}</span>}
+				{failed && <span role="alert" className="text-xs text-error">{openingFailure}</span>}
 			</div>
 		</div>
 	);

@@ -7,6 +7,8 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { MarkdownDisplayOnlyContext } from "@/components/md-blocks";
 import { RenderFailureContext } from "@/components/render-failure-report";
 import { FigureCommentContext } from "@/components/figure-comment";
+import { useServerText } from "@/components/i18n/server-text";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 
 /**
  * The teaching assistant's card: what it found when it checked a teacher
@@ -21,35 +23,7 @@ import { FigureCommentContext } from "@/components/figure-comment";
  * a figure (Fix) is a row of its own, labelled as theirs, redone at once.
  */
 
-const SEVERITY: Record<AssistantSeverity, { label: string; color: string }> = {
-	error: { label: "Error", color: "var(--lh-error)" },
-	warning: { label: "Warning", color: "var(--lh-warning)" },
-	tip: { label: "Tip", color: "var(--lh-info)" },
-};
-
-/** The learner's own comment takes the severity's place. */
-const COMMENT_LABEL = { label: "Your comment", color: "var(--muted-foreground)" };
-
-const CATEGORY: Record<AssistantFindingView["category"], string> = {
-	render: "Did not render",
-	presentation: "Display",
-	content: "Content",
-	comment: "Figure",
-};
-
-const MANUAL_LINE: Record<NonNullable<AssistantCheckView["manual"]>, string> = {
-	limit: `Still not displaying after ${ASSISTANT_REPAIR_LIMIT} automatic attempts.`,
-	"background-off": "Automatic fixes are off for this connection.",
-};
-
-const STATUS_LINE: Partial<Record<AssistantFindingView["status"], string>> = {
-	fixing: "Fixing…",
-	fixed: "The teacher was asked to redo this.",
-	"next-turn": "Will be fixed in the teacher's next turn.",
-	corrected: "Corrected in place.",
-	unchanged: "The teacher checked and changed nothing.",
-	failed: "Couldn't fix this in place.",
-};
+const SEVERITY_COLOR: Record<AssistantSeverity, string> = { error: "var(--lh-error)", warning: "var(--lh-warning)", tip: "var(--lh-info)" };
 
 const button = "rounded-md border border-border px-2 py-1 font-ui text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -58,9 +32,14 @@ function Finding({ finding, onRedo, onDismiss }: {
 	onRedo: (when: "now" | "next-turn") => Promise<void>;
 	onDismiss: () => Promise<void>;
 }) {
+	const t = useTranscriptCardStrings().check;
+	const said = useServerText();
 	const [busy, setBusy] = useState(false);
 	const [showOriginal, setShowOriginal] = useState(false);
-	const severity = finding.category === "comment" ? COMMENT_LABEL : SEVERITY[finding.severity];
+	// The learner's own comment takes the severity's place.
+	const severity = finding.category === "comment"
+		? { label: t.yourComment, color: "var(--muted-foreground)" }
+		: { label: t.severity[finding.severity], color: SEVERITY_COLOR[finding.severity] };
 	const act = (work: () => Promise<void>) => () => {
 		setBusy(true);
 		void work().finally(() => setBusy(false));
@@ -71,19 +50,19 @@ function Finding({ finding, onRedo, onDismiss }: {
 	const canRedo = retryable || (finding.severity === "tip" && status === "next-turn");
 	const canRedoNextTurn = finding.severity === "tip" && retryable;
 	const canDismiss = status !== "fixing";
-	const statusLine = STATUS_LINE[status];
+	const statusLine = t.status[status];
 	return (
 		<li data-testid="assistant-check-finding" data-severity={finding.severity} data-status={status}
 			className="min-w-0 border-l-2 pl-3" style={{ borderColor: severity.color }}>
 			<div className="flex items-center gap-2 font-ui text-xs">
 				<span className="font-semibold uppercase tracking-wide" style={{ color: severity.color }}>{severity.label}</span>
-				<span className="text-muted-foreground">{CATEGORY[finding.category]}</span>
+				<span className="text-muted-foreground">{t.category[finding.category]}</span>
 			</div>
 			{finding.category === "render"
-				? <p className="mt-0.5 break-words">{finding.summary}</p>
+				? <p className="mt-0.5 break-words">{said(finding.summary)}</p>
 				: <div className="mt-0.5 break-words"><MessageResponse>{finding.summary}</MessageResponse></div>}
 			<details className="mt-0.5">
-				<summary className="cursor-pointer select-none font-ui text-xs text-muted-foreground">Details</summary>
+				<summary className="cursor-pointer select-none font-ui text-xs text-muted-foreground">{t.details}</summary>
 				{/* A render diagnosis quotes TeX errors and source, where a stray `$`
 				    would pair up as math: plain text. The rest is prose with
 				    formulas: markdown, but quoted source stays source (nothing in a
@@ -96,10 +75,10 @@ function Finding({ finding, onRedo, onDismiss }: {
 				<p data-testid="assistant-check-status" className="mt-1 font-ui text-xs text-muted-foreground">
 					{statusLine}
 					{finding.reason && <> <span data-testid="assistant-check-reason">{finding.reason}</span></>}
-					{finding.optionsChanged && " The question's options changed, so choose again."}
+					{finding.optionsChanged && t.optionsChanged}
 					{finding.edits && finding.edits.length > 0 && (
 						<button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={() => setShowOriginal((shown) => !shown)}>
-							{showOriginal ? "Hide original" : "Show original"}
+							{showOriginal ? t.hideOriginal : t.showOriginal}
 						</button>
 					)}
 				</p>
@@ -118,17 +97,17 @@ function Finding({ finding, onRedo, onDismiss }: {
 				<div className="mt-1.5 flex flex-wrap items-center gap-2">
 					{canRedo && (
 						<button type="button" data-testid="assistant-check-redo" className={button} disabled={busy} onClick={act(() => onRedo("now"))}>
-							Redo now
+							{t.redoNow}
 						</button>
 					)}
 					{canRedoNextTurn && (
 						<button type="button" data-testid="assistant-check-redo-next" className={button} disabled={busy} onClick={act(() => onRedo("next-turn"))}>
-							Redo next turn
+							{t.redoNext}
 						</button>
 					)}
 					{canDismiss && (
 						<button type="button" data-testid="assistant-check-dismiss" className={`${button} border-transparent text-muted-foreground`} disabled={busy} onClick={act(onDismiss)}>
-							Dismiss
+							{t.dismiss}
 						</button>
 					)}
 				</div>
@@ -142,6 +121,7 @@ export function AssistantCheckCard({ check, onRedo, onDismiss }: {
 	onRedo: (finding: AssistantFindingView, when: "now" | "next-turn") => Promise<void>;
 	onDismiss: (finding: AssistantFindingView) => Promise<void>;
 }) {
+	const t = useTranscriptCardStrings().check;
 	const waitingErrors = check.manual && check.findings.some((finding) => finding.severity === "error" && finding.status === "open");
 	return (
 		<RenderFailureContext.Provider value={null}>
@@ -150,7 +130,7 @@ export function AssistantCheckCard({ check, onRedo, onDismiss }: {
 		<div data-testid="assistant-check-card" data-check-id={check.id} className="my-3 space-y-3 rounded-xl border bg-card p-4 text-sm">
 			<div className="flex items-center gap-2 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				<ClipboardCheckIcon aria-hidden className="size-3.5" />
-				<span>Teaching assistant</span>
+				<span>{t.title}</span>
 			</div>
 			<ul className="space-y-3">
 				{check.findings.map((finding) => (
@@ -159,7 +139,7 @@ export function AssistantCheckCard({ check, onRedo, onDismiss }: {
 				))}
 			</ul>
 			{waitingErrors && check.manual && (
-				<p data-testid="assistant-check-manual" className="font-ui text-xs text-muted-foreground">{MANUAL_LINE[check.manual]}</p>
+				<p data-testid="assistant-check-manual" className="font-ui text-xs text-muted-foreground">{check.manual === "limit" ? t.limit(ASSISTANT_REPAIR_LIMIT) : t.backgroundOff}</p>
 			)}
 		</div>
 		</MarkdownDisplayOnlyContext.Provider>

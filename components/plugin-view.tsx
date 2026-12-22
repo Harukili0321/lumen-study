@@ -12,10 +12,15 @@ import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
 import { Hint } from "@/components/ui/hint";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { Button } from "@/components/ui/button";
+import { pluginDisplayName } from "@/src/core";
+import { useAppLocale } from "@/components/app-locale";
 import { usePluginStrings } from "@/components/i18n/plugins";
+import { useServerText } from "@/components/i18n/server-text";
 
 export function PluginViewScreen({ pluginId, viewId }: { pluginId: string; viewId: string }) {
 	const t = usePluginStrings();
+	const locale = useAppLocale();
+	const said = useServerText();
 	const { snapshot } = usePlugins();
 	const { open } = useSettingsDialog();
 	const pathname = usePathname();
@@ -30,7 +35,7 @@ export function PluginViewScreen({ pluginId, viewId }: { pluginId: string; viewI
 	const unavailable = !plugin ? t.notInstalled : !plugin.info.enabled ? t.disabled : t.viewUnavailable;
 	return <div className="flex h-dvh min-w-0 flex-col">
 		<TopBar>
-			<h1 data-plugin-chrome-title className="min-w-0 truncate font-ui text-sm font-medium">{view?.name ?? plugin?.info.manifest?.name ?? t.plugin}</h1>
+			<h1 data-plugin-chrome-title className="min-w-0 truncate font-ui text-sm font-medium">{view?.name ?? (plugin?.info.manifest ? pluginDisplayName(plugin.info.manifest, locale) : t.plugin)}</h1>
 			<div className="min-w-4 flex-1" aria-hidden="true" />
 			<PluginTopBarActions context={{ placement: "top-bar", surface: "plugin-view", pluginId, viewId }} />
 			<Hint label={t.pluginSettings} side="bottom">
@@ -39,8 +44,8 @@ export function PluginViewScreen({ pluginId, viewId }: { pluginId: string; viewI
 		</TopBar>
 		<div ref={bodyRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
 			<div data-plugin-view-scroll="" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-				{snapshot.error && <p role="alert" className="px-5 py-3 text-xs text-destructive">{snapshot.error}</p>}
-				{plugin?.error && <p role="alert" className="px-5 py-3 text-xs text-destructive">{plugin.error}</p>}
+				{snapshot.error && <p role="alert" className="px-5 py-3 text-xs text-destructive">{said(snapshot.error)}</p>}
+				{plugin?.error && <p role="alert" className="px-5 py-3 text-xs text-destructive">{said(plugin.error)}</p>}
 				{loading ? <p role="status" className="px-5 py-4 text-xs text-muted-foreground">{t.loadingPlugin}</p>
 					: view && plugin?.info.enabled ? <PluginMountPoint key={`${pluginId}/${viewId}/${plugin.info.revision}`} pluginId={pluginId} mount={view.mount} label={view.name} />
 						: <div className="px-5 py-4 text-sm text-muted-foreground"><p>{unavailable}</p><Link href="/" className="mt-3 inline-block underline">{t.backToHome}</Link></div>}

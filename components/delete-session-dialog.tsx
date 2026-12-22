@@ -6,6 +6,7 @@ import { useProject } from "@/components/project-context";
 import { projectFetch } from "@/components/project-fetch";
 import type { AppLanguage, ChatDeleteMode, ChatListItem, FolderDeletionScope } from "@/src/core";
 import { sidebarStrings, useSidebarStrings } from "@/components/i18n/sidebar";
+import { useServerText } from "@/components/i18n/server-text";
 import { useAppLocale } from "@/components/app-locale";
 
 /** The graph-traces checkbox copy (owner, 2026-09-24 flow rework — was
@@ -178,6 +179,7 @@ export function DeleteSessionBody({
 	copy?: DeleteDialogCopy;
 }) {
 	const s = useSidebarStrings();
+	const said = useServerText();
 	const locale = useAppLocale();
 	const copy = copyProp ?? sessionDeleteCopy(locale);
 	const frame = (
@@ -224,7 +226,7 @@ export function DeleteSessionBody({
 					data-testid="delete-failure"
 					className="mt-3 rounded-sm border border-border/60 px-3 py-2 text-xs"
 				>
-					<span className="text-foreground">{failure.error}</span>
+					<span className="text-foreground">{said(failure.error)}</span>
 					<button
 						type="button"
 						data-testid="delete-retry"

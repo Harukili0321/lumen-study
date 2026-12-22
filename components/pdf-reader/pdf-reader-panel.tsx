@@ -17,6 +17,7 @@ import {
 import type { PdfReaderApi, PdfReaderTarget } from "./pdf-reader-context";
 import { PinThreadCard, type PinThreadView } from "./pin-thread-card";
 import { usePdfReaderStrings } from "@/components/i18n/pdf-reader";
+import { useServerText } from "@/components/i18n/server-text";
 
 /**
  * THE PDF READER (owner design 2026-12-11): one of the session's PDFs beside
@@ -143,6 +144,7 @@ function PdfReaderPanel({ chatId, target, onClose, onPage, pins, activeThreadId,
 	onAskSpot: (ask: PdfAskSpot) => Promise<boolean>;
 }) {
 	const t = usePdfReaderStrings();
+	const said = useServerText();
 	const tRef = useRef(t);
 	tRef.current = t;
 	const { path } = target;
@@ -388,7 +390,7 @@ function PdfReaderPanel({ chatId, target, onClose, onPage, pins, activeThreadId,
 					{state.status === "loading" && <p role="status" className="p-6 text-sm text-muted-foreground">{t.opening}</p>}
 					{state.status === "error" && (
 						<div role="alert" className="flex flex-col items-start gap-2 p-6 text-sm">
-							<p className="text-destructive">{state.message}</p>
+							<p className="text-destructive">{said(state.message)}</p>
 							<Button type="button" size="xs" variant="outline" onClick={() => setAttempt((value) => value + 1)}><RotateCw aria-hidden="true" />{t.tryAgain}</Button>
 						</div>
 					)}
@@ -648,7 +650,7 @@ export function SpotPopover({ spot, onAsk, onClose }: {
 						// eslint-disable-next-line @next/next/no-img-element
 						: <img src={spot.cut.crop.dataUrl} alt={t.spotAlt(spot.page)} data-testid="pdf-spot-crop" className="max-h-full max-w-full object-contain" draggable={false} />}
 				</div>
-				{spot.quote && <blockquote className="line-clamp-3 border-l-2 border-border pl-2 text-xs italic text-muted-foreground">{spot.quote}</blockquote>}
+				{spot.quote && <blockquote className="line-clamp-3 border-l-2 border-border pl-2 text-xs text-muted-foreground">{spot.quote}</blockquote>}
 				<textarea ref={areaRef} value={draft} rows={2} aria-label={t.spotQuestion} data-testid="pdf-spot-input"
 					placeholder={spot.quote ? t.placeholderText : t.placeholderSpot}
 					className="field-sizing-content max-h-40 min-h-16 w-full resize-none rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"

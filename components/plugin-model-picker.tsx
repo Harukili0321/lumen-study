@@ -13,6 +13,7 @@ import { shortModelName } from "@/components/usage-format";
 import { claimPluginInputFocus } from "@/components/plugin-dictation";
 import { useModelPickerStrings } from "@/components/i18n/model-picker";
 import { usePluginStrings } from "@/components/i18n/plugins";
+import { useServerText } from "@/components/i18n/server-text";
 
 export type PickerCommand = { invoke(): void };
 type Extra = { onError?: (error: unknown) => void; commandRef?: RefObject<PickerCommand | null> };
@@ -43,6 +44,7 @@ export function PluginModelPicker({ value, onChange, disabled, onError, commandR
 	const root = useRef<HTMLDivElement>(null);
 	const [open, setOpen] = useState(false);
 	const [error, setError] = useState<string>();
+	const said = useServerText();
 	const close = () => setOpen(false);
 	const interactions = useInteractionLayers();
 	const invoke = () => { if (!disabled && isInputShortcutScopeEligible(root.current, interactions)) { setOpen(true); refresh(); } };
@@ -57,7 +59,7 @@ export function PluginModelPicker({ value, onChange, disabled, onError, commandR
 			{value ? shortModelName(catalog?.models.find((m) => m.id === value.id && m.provider === value.provider)?.name, value.id) : "—"}
 		</ModelPickerPill>
 		{open && !disabled && <MenuShell anchorRef={root} preferredSide="up" testid="plugin-model-menu" onClose={() => { close(); return "closed"; }} menuClass="flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl">
-			{error && <div role="alert" className="text-destructive">{error}</div>}
+			{error && <div role="alert" className="text-destructive">{said(error)}</div>}
 			<ModelMenuList models={catalog?.models} effectiveId={value?.id} effectiveProvider={value?.provider} onPick={(model) => {
 				setError(undefined);
 				Promise.resolve().then(() => onChange({ provider: model.provider, id: model.id })).then(close).catch((error: unknown) => {
@@ -76,6 +78,7 @@ export function PluginThinkingPicker({ model, value, onChange, disabled, onError
 	const root = useRef<HTMLDivElement>(null);
 	const [open, setOpen] = useState(false);
 	const [error, setError] = useState<string>();
+	const said = useServerText();
 	const close = () => setOpen(false);
 	const pick = (level: ThinkingLevel) => {
 		setError(undefined);
@@ -101,7 +104,7 @@ export function PluginThinkingPicker({ model, value, onChange, disabled, onError
 		</ModelPickerPill>
 		{open && !disabled && <MenuShell anchorRef={root} preferredSide="up" testid="plugin-thinking-menu" onClose={() => { close(); return "closed"; }} menuClass="flex w-44 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl">
 			<ThinkingMenuList levels={levels} effectiveLevel={value} onPick={(level) => pick(level as ThinkingLevel)} empty={catalog ? t.noThinkingLevels : t.loading} />
-			{error && <div role="alert" className="text-destructive">{error}</div>}
+			{error && <div role="alert" className="text-destructive">{said(error)}</div>}
 		</MenuShell>}
 	</div>;
 }

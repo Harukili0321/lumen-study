@@ -74,4 +74,16 @@ describe("punctuation glue", () => {
 		assert.equal(glued.length, 1);
 		assert.ok(glued[0]!.text!.endsWith("，"));
 	});
+
+	it("a mark that ends the words before a span stays with them, so it never starts a line", () => {
+		for (const md of ["步长变小，$x$ 变大", "先看这里。$x$ 变大", "它就是“差多少倍”。$x$ 越大", "even here,$x$ grows"]) {
+			assert.equal(groups(md).glued.length, 0, md);
+		}
+		assert.equal(groups("步长变小，“$x$”变大").glued[0]!.text!.at(0), "“", "the opening quote alone goes with the formula");
+	});
+
+	it("a mark that opens the words after a span stays with them, so it never ends a line", () => {
+		assert.equal(groups("曲率 $x$（也就是多陡）").glued.length, 0);
+		assert.ok(groups("（曲率 $x$）“多陡”").glued[0]!.text!.endsWith("）"));
+	});
 });

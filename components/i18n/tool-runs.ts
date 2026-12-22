@@ -10,7 +10,7 @@
 
 import { batchCalls, type AppLanguage } from "@/src/core";
 import { useAppLocale } from "@/components/app-locale";
-import { toolRowWords } from "@/components/tool-row-words";
+import { toolRowWords, type ToolRowWords } from "@/components/tool-row-words";
 import { answerCardStrings } from "@/components/i18n/answer-cards";
 
 /** [past, present] — the summary's verb and the live row's. */
@@ -54,6 +54,8 @@ const en = {
 	batch: ["ran lookups", "running lookups"] as Tense,
 	/** A quiet tool's verb in the summary, lower case. */
 	toolVerb: (tool: string, input: unknown, running: boolean): string => lowerFirst(toolRowWords(tool, input, running).verb),
+	/** A quiet tool's own row: the verb and what it acted on. */
+	rowWords: (tool: string, input: unknown, running: boolean): ToolRowWords => toolRowWords(tool, input, running),
 	/** A quiet tool in the live row: the verb and what it acts on. */
 	liveTool: (tool: string, input: unknown): string => {
 		const { verb, target } = toolRowWords(tool, input, true);
@@ -110,6 +112,18 @@ const toolVerbZh = (tool: string, running: boolean): string => {
 	return verbs[running ? 1 : 0];
 };
 
+/** The targets toolRowWords words itself; the others show as given. */
+const MODE_TOOLS_ZH: Readonly<Record<string, string>> = { load_probe: "摸底", load_teach: "讲解", load_practice: "练习", load_ask: "提问" };
+const rowWordsZh = (tool: string, input: unknown, running: boolean): ToolRowWords => {
+	const verb = toolVerbZh(tool, running);
+	if (tool === "batch") {
+		const n = batchCalls((input && typeof input === "object" ? input : {}) as Record<string, unknown>).length;
+		return { verb, target: n > 0 ? `${n} 个查询` : "查询" };
+	}
+	const { target } = toolRowWords(tool, input, running);
+	return { verb, target: MODE_TOOLS_ZH[tool] ?? (tool === "memory_read" && target === "index" ? "目录" : target) };
+};
+
 const zh: ToolRunStrings = {
 	roles: {
 		thinking: ["思考", "正在思考"],
@@ -137,13 +151,9 @@ const zh: ToolRunStrings = {
 	pluginDispatch: (tool) => [`后台运行 ${tool}`, `正在后台运行 ${tool}`],
 	batch: ["批量查询", "正在批量查询"],
 	toolVerb: (tool, _input, running) => toolVerbZh(tool, running),
+	rowWords: rowWordsZh,
 	liveTool: (tool, input) => {
-		let { target } = toolRowWords(tool, input, true);
-		if (tool === "batch") {
-			const n = batchCalls((input && typeof input === "object" ? input : {}) as Record<string, unknown>).length;
-			target = n > 0 ? `${n} 个查询` : "查询";
-		}
-		const verb = toolVerbZh(tool, true);
+		const { verb, target } = rowWordsZh(tool, input, true);
 		return target ? `${verb} ${target}` : verb;
 	},
 	thinking: "思考中",

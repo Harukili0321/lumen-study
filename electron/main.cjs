@@ -705,56 +705,102 @@ function applyZoom(win, factor) {
 	win.webContents.send("lh:zoom", factor);
 }
 
+/** The menus' words in Chinese. Electron labels its role items in English
+ *  whatever the system's language, so each one is named here too. */
+const MENU_ZH = {
+	about: "关于 Lumen Study",
+	checkForUpdates: "检查更新…",
+	hide: "隐藏 Lumen Study",
+	hideOthers: "隐藏其他",
+	quit: "退出 Lumen Study",
+	edit: "编辑",
+	undo: "撤销",
+	redo: "重做",
+	cut: "剪切",
+	copy: "拷贝",
+	paste: "粘贴",
+	selectAll: "全选",
+	view: "显示",
+	reload: "重新载入",
+	toggleDevTools: "切换开发者工具",
+	actualSize: "实际大小",
+	zoomIn: "放大",
+	zoomOut: "缩小",
+	togglefullscreen: "切换全屏幕",
+	window: "窗口",
+	minimize: "最小化",
+	zoom: "缩放",
+	front: "前置全部窗口",
+	close: "关闭窗口",
+};
+
+/** The language the menus were built in; null before the first build. */
+let menuLanguage = null;
+
 /** macOS needs an application menu with the Edit roles — without one,
  *  Cmd+C/V/A do nothing in the renderer. Everything else stays minimal. */
 function installMenu() {
+	menuLanguage = shellLanguage();
+	const zh = menuLanguage === "zh" ? MENU_ZH : null;
+	const role = (id) => (zh ? { role: id, label: zh[id] } : { role: id });
 	const template = [
 		{
 			label: app.name,
 			submenu: [
-				{ role: "about" },
+				role("about"),
 				// Manual checks report their result in Settings → General.
-				{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() },
+				{ label: zh?.checkForUpdates ?? "Check for Updates…", click: () => checkForUpdatesFromMenu() },
 				{ type: "separator" },
-				{ role: "hide" },
-				{ role: "hideOthers" },
+				role("hide"),
+				role("hideOthers"),
 				{ type: "separator" },
-				{ role: "quit" },
+				role("quit"),
 			],
 		},
-		{ label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
+		{ label: zh?.edit ?? "Edit", submenu: [role("undo"), role("redo"), { type: "separator" }, role("cut"), role("copy"), role("paste"), role("selectAll")] },
 		{
-			label: "View",
+			label: zh?.view ?? "View",
 			submenu: [
-				{ role: "reload" },
-				{ role: "toggleDevTools" },
+				role("reload"),
+				role("toggleDevTools"),
 				{ type: "separator" },
 				// OWNED zoom (see applyZoom): the roles change zoomLevel
 				// silently; these broadcast the factor and re-seat the
 				// traffic lights. The renderer's --lh-zoom depends on
 				// hearing every change.
 				{
-					label: "Actual Size",
+					label: zh?.actualSize ?? "Actual Size",
 					accelerator: "CommandOrControl+0",
 					click: () => applyZoom(BrowserWindow.getAllWindows()[0], 1),
 				},
 				{
-					label: "Zoom In",
+					label: zh?.zoomIn ?? "Zoom In",
 					accelerator: "CommandOrControl+Plus",
 					click: () => zoomStep(BrowserWindow.getAllWindows()[0], +1),
 				},
 				{
-					label: "Zoom Out",
+					label: zh?.zoomOut ?? "Zoom Out",
 					accelerator: "CommandOrControl+-",
 					click: () => zoomStep(BrowserWindow.getAllWindows()[0], -1),
 				},
 				{ type: "separator" },
-				{ role: "togglefullscreen" },
+				role("togglefullscreen"),
 			],
 		},
-		{ role: "windowMenu" },
+		// The role's own items, named: they come in English otherwise.
+		zh ? {
+			role: "windowMenu",
+			label: zh.window,
+			submenu: [role("minimize"), role("zoom"), ...(process.platform === "darwin" ? [{ type: "separator" }, role("front")] : [role("close")])],
+		} : { role: "windowMenu" },
 	];
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** The language can change in Settings: rebuild the menus the next time a
+ *  window gets focus. */
+function refreshMenuLanguage() {
+	if (menuLanguage !== null && shellLanguage() !== menuLanguage) installMenu();
 }
 
 /** The display language of shell-owned text: settings.json's general
@@ -867,6 +913,7 @@ async function main() {
 		chatgpt = createChatGPT({
 			store: fileStore(path.join(app.getPath("userData"), "chatgpt-credentials.json")),
 			openExternal: (target) => shell.openExternal(target),
+			language: shellLanguage,
 			onChange: (value) => {
 				chatgptChild?.send(value);
 				for (const win of BrowserWindow.getAllWindows()) win.webContents.send("lh:chatgpt:changed");
@@ -953,6 +1000,7 @@ async function main() {
 	});
 
 	installMenu();
+	app.on("browser-window-focus", refreshMenuLanguage);
 
 	// Auto-update (Wave C): wire the updater before the window so the
 	// banner channel is live from first paint; the first check and the 24h

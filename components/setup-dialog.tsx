@@ -54,7 +54,9 @@ import { ChatGPTBackgroundAccess } from "@/components/settings/chatgpt-connectio
 import { NativeSubscriptionBackgroundAccess, SubscriptionConnections } from "@/components/settings/subscription-connections";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/thinking-default";
 import { ThinkingMenuList } from "@/components/settings/model-menu";
+import { useModelPickerStrings } from "@/components/i18n/model-picker";
 import { useSetupStrings } from "@/components/i18n/setup";
+import { serverText } from "@/components/i18n/server-text";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 
 /* The pickers' slot labels and rosters live in components/i18n/setup.ts. */
@@ -255,6 +257,7 @@ export function SetupDialog(props: SetupDialogProps) {
 
 function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 	const t = useSetupStrings();
+	const { thinkingLevel } = useModelPickerStrings();
 	const controller = useInteractionLayers();
 	const { catalog, failed, refresh } = useModelCatalog();
 	const providerStageSeen = useRef(false);
@@ -375,7 +378,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 		setKeySaving(false);
 		if (!res || !res.ok) {
 			const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-			setKeyError(res ? (body?.error ?? t.saveFailedStatus(res.status)) : t.saveOffline);
+			setKeyError(res ? (body?.error ? serverText(body.error) : t.saveFailedStatus(res.status)) : t.saveOffline);
 			return;
 		}
 		setKeyProvider(null);
@@ -405,7 +408,8 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 		}).catch(() => null);
 		if (!res || !res.ok) {
 			setSaving(false);
-			setError(res ? t.saveFailed((await res.json().catch(() => ({}))).error ?? res.status) : t.saveOffline);
+			const refusal = res && (await res.json().catch(() => ({}))) as { error?: string };
+			setError(res ? t.saveFailed(refusal?.error ? serverText(refusal.error) : res.status) : t.saveOffline);
 			return;
 		}
 		notifySettingsSaved("models");
@@ -579,7 +583,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 												className="flex h-7 w-24 items-center gap-1 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 disabled:cursor-not-allowed disabled:opacity-40"
 											>
 												<span className="min-w-0 flex-1 truncate text-left">
-													{entry ? (level ? THINKING_LABEL[level] ?? level : "…") : "—"}
+													{entry ? (level ? thinkingLevel(level) : "…") : "—"}
 												</span>
 												<span aria-hidden className="text-muted-foreground">
 													▾

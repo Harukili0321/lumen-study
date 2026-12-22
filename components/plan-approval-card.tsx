@@ -163,6 +163,7 @@ export function PlanApprovalCard({
 					type="button"
 					size="sm"
 					variant={hasRevision ? "default" : "outline"}
+					data-lh-primary={hasRevision ? "" : undefined}
 					data-testid="plan-approval-revise"
 					disabled={!canRevise}
 					onClick={onRevise}
@@ -173,6 +174,7 @@ export function PlanApprovalCard({
 					type="button"
 					size="sm"
 					variant={hasRevision ? "outline" : "default"}
+					data-lh-primary={hasRevision ? undefined : ""}
 					data-testid="plan-approval-start"
 					disabled={!canStart}
 					onClick={onStart}

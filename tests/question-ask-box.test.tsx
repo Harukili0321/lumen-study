@@ -106,6 +106,41 @@ describe("QuestionAskBox", () => {
 		assert.match(get("question-ask-box").textContent!, /Ask teacher/);
 	});
 
+	it("is one line with Hint until it is used; a press outside closes it only when the press ends", async () => {
+		const f = fixture();
+		const open = () => get("question-ask-box").querySelector("[data-ask-open]") !== null;
+		const hidden = (id: string) => get(id).className.split(" ").includes("hidden");
+		await f.render(<QuestionAskBox {...baseBox} askDisabledReason="Wait for the teacher to finish" />);
+		assert.equal(open(), false);
+		assert.equal(hidden("question-ask-button"), true);
+		assert.equal(hidden("question-hint-button"), false, "Hint needs no text, so it stays in reach");
+		const elsewhere = document.createElement("button");
+		document.body.append(elsewhere);
+		const leave = async () => {
+			await act(async () => { elsewhere.focus(); });
+			await f.event(field(), "focusout");
+		};
+		await act(async () => { field().focus(); });
+		assert.equal(open(), true);
+		assert.equal(hidden("question-ask-button"), false);
+		assert.match(get("question-ask-box").textContent!, /Wait for the teacher to finish/);
+		await f.event(field(), "focusout");
+		assert.equal(open(), true, "the window lost focus, the field did not");
+		await leave();
+		assert.equal(open(), false, "leaving by keyboard closes at once");
+		// A press on the card above: closing now would move the option away.
+		await act(async () => { field().focus(); });
+		await f.event(document.body, "pointerdown");
+		await leave();
+		assert.equal(open(), true, "still open while the pointer is down");
+		await f.event(document.body, "pointerup");
+		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+		assert.equal(open(), false);
+		// Text or an image keeps it open without focus.
+		await f.render(<QuestionAskBox {...baseBox} value="Why the minus sign?" revision={1} />);
+		assert.equal(open(), true);
+	});
+
 	it("a new revision replaces the draft; only a focus token that changes while mounted takes focus", async () => {
 		const f = fixture();
 		await f.render(<QuestionAskBox {...baseBox} value="first" revision={1} focusToken={3} />);

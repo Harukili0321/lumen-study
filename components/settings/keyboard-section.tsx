@@ -30,11 +30,11 @@ import {
 	type KeymapOverrides,
 	type KeyScope,
 	isPluginShortcutBinding,
-	resolvePluginShortcuts,
 } from "@/src/core";
 import { SettingsCard, SettingsRow } from "./controls.tsx";
 import { useSettingsStrings } from "./strings.ts";
-import { coreShortcutBindings, pluginShortcutScopeLabel, useKeymapRevision, usePluginShortcutRows } from "../plugin-shortcuts";
+import { pluginShortcutScopeLabel, useKeymapRevision, usePluginShortcutRows } from "../plugin-shortcuts";
+import { useAppChromeStrings } from "@/components/i18n/app-chrome";
 
 const SCOPES: KeyScope[] = ["global", "chat", "graph"];
 
@@ -60,7 +60,8 @@ export function KeyboardSection() {
 	const [rebindError, setRebindError] = useState<string | null>(null);
 	const [nonce, setNonce] = useState(0);
 	const revision = useKeymapRevision();
-	const { candidates, rows: pluginRows } = usePluginShortcutRows();
+	const chrome = useAppChromeStrings();
+	const { resolve, rows: pluginRows } = usePluginShortcutRows();
 	const beginRebind = (id: KeymapAction) => { setRebindError(null); setRebinding(id); };
 
 	// localStorage is read post-mount (SSR-safe); `nonce` re-reads after writes.
@@ -90,7 +91,7 @@ export function KeyboardSection() {
 			const next = nextOverrides(loadOverrides(), rebinding, binding);
 			if (rebinding.startsWith("plugin:")) {
 				if (!isPluginShortcutBinding(binding)) { setRebindError(s.kbdPluginChord); return; }
-				const row = resolvePluginShortcuts(candidates, next, coreShortcutBindings(next)).find(row => row.id === rebinding);
+				const row = resolve(next).find(row => row.id === rebinding);
 				if (!row || row.status !== "active") { setRebindError(row?.reason ?? s.kbdPluginGone); return; }
 			}
 			setRebindError(null);
@@ -100,7 +101,7 @@ export function KeyboardSection() {
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);
-	}, [rebinding, controller, candidates, s]);
+	}, [rebinding, controller, resolve, s]);
 
 	function resetOne(id: KeyAction) {
 		saveOverrides(nextOverrides(loadOverrides(), id, null));
@@ -182,7 +183,7 @@ export function KeyboardSection() {
 				<SettingsCard>{pluginRows.filter(row => row.pluginId === pluginId).map(row => {
 					const recording = rebinding === row.id;
 					return <SettingsRow key={row.id} label={row.name}
-						hint={`${pluginShortcutScopeLabel(row)}${row.reason ? ` · ${s.kbdInactive(row.reason)}` : ""}`} testid={`kbd-row-${row.id}`}>
+						hint={`${pluginShortcutScopeLabel(row, chrome)}${row.reason ? ` · ${s.kbdInactive(row.reason)}` : ""}`} testid={`kbd-row-${row.id}`}>
 						<span className="flex shrink-0 items-center gap-2">
 							<kbd className="lh-kbd" data-recording={recording ? "true" : undefined}>{recording ? s.kbdPress : row.binding ? formatBinding(row.binding) : s.kbdUnbound}</kbd>
 							{recording ? <button type="button" onClick={() => { setRebinding(null); setRebindError(null); }} className="lh-press cursor-pointer rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">{s.cancel}</button> : <>
@@ -194,13 +195,13 @@ export function KeyboardSection() {
 					</SettingsRow>;
 				})}</SettingsCard>
 			</div>)}
-			<div className="flex items-center justify-between px-1">
+			<div className="flex items-center justify-between gap-3 px-1">
 				<span className="text-xs text-muted-foreground/80">{s.kbdStored}</span>
 				<button
 					type="button"
 					onClick={resetAll}
 					data-testid="kbd-reset-all"
-					className="lh-press cursor-pointer rounded-md border border-border/80 px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="lh-press shrink-0 cursor-pointer rounded-md border border-border/80 px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					{s.kbdResetAll}
 				</button>

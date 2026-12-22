@@ -69,6 +69,8 @@ import {
 import { countryOptions, localeForLanguage, type CountryOption } from "@/components/verify/countries";
 import { loadSchools, matchSchools } from "@/components/verify/schools";
 import { safeReturnPath, verifyHref } from "@/components/verify/verify-paths";
+import { readTurnError } from "@/components/turn-error";
+import { serverText } from "@/components/i18n/server-text";
 import { screenLocale, systemLanguageName, useSystemLocale, useVerifyStrings, VerifyLocaleProvider, type VerifyLocale, type VerifyStrings } from "@/components/verify/i18n";
 
 /** What the agent receives as the run's first message (never shown): it
@@ -264,7 +266,7 @@ function VerifySession({ seed, onExit, onClose, system, chosen, onChoose }: {
 			<MessageScreen
 				illustration={<ErrorIllustration />}
 				title={(s) => s.errorTitle}
-				subtitle={() => error.message}
+				subtitle={() => serverText(readTurnError(error.message).message)}
 				action={(s) => s.tryAgain}
 				onAction={() => { clearError(); void send({ type: "retry" }); }}
 			/>

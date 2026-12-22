@@ -17,8 +17,10 @@ import {
 	isImpNodeId,
 	boxBlurRound,
 	fitTransform,
+	groupsThatFit,
 	labelAlpha,
 	pickNearest,
+	readableZoom,
 	wrapRegionLabel,
 	zoomRatioOf,
 	LABELS_FADE_RATIO,
@@ -114,6 +116,36 @@ describe("fitTransform", () => {
 	test("never returns a non-positive scale for degenerate bboxes", () => {
 		const t = fitTransform({ minX: 5, maxX: 5, minY: 5, maxY: 5 }, 100, 100, 10);
 		assert.ok(t.k > 0 && Number.isFinite(t.k));
+	});
+});
+
+describe("readableZoom / groupsThatFit (the search's Enter)", () => {
+	test("names are readable past the label gate and from 12px on screen", () => {
+		// Default sizes (3 world units, gate 0.5): a graph that fits small is
+		// zoomed until the text is 12px, one that fits large until the gate.
+		assert.equal(readableZoom(0.5, { labelZoom: 0.5, labelSize: 3 }), 4);
+		assert.equal(readableZoom(3, { labelZoom: 0.5, labelSize: 3 }), 6);
+		assert.equal(labelAlpha(zoomRatioOf(3, 6), 0.5), 1);
+		assert.equal(readableZoom(3, { labelZoom: 0.01, labelSize: 3 }), 40, "never past the camera's own limit");
+	});
+
+	test("points that fit one window are one group; the largest group comes first and every point is shown once", () => {
+		const near = [{ x: 0, y: 0 }, { x: 10, y: 5 }, { x: 4, y: 9 }];
+		assert.deepEqual(groupsThatFit(near, 20, 20), [{ minX: 0, maxX: 10, minY: 0, maxY: 9 }]);
+		const far = [{ x: 500, y: 0 }, { x: 505, y: 3 }];
+		assert.deepEqual(groupsThatFit([{ x: -300, y: 40 }, ...far, ...near], 20, 20), [
+			{ minX: 0, maxX: 10, minY: 0, maxY: 9 },
+			{ minX: 500, maxX: 505, minY: 0, maxY: 3 },
+			{ minX: -300, maxX: -300, minY: 40, maxY: 40 },
+		]);
+		assert.deepEqual(groupsThatFit([], 20, 20), []);
+	});
+
+	test("a spread-out crowd splits into windows no larger than asked", () => {
+		const line = Array.from({ length: 50 }, (_, i) => ({ x: i * 7, y: (i % 5) * 9 }));
+		const groups = groupsThatFit(line, 60, 40);
+		for (const g of groups) assert.ok(g.maxX - g.minX <= 60 && g.maxY - g.minY <= 40);
+		for (const p of line) assert.ok(groups.some((g) => p.x >= g.minX && p.x <= g.maxX && p.y >= g.minY && p.y <= g.maxY));
 	});
 });
 

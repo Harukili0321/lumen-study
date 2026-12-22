@@ -16,11 +16,12 @@ import { useSessionStrings } from "@/components/i18n/session";
  *  card, the quiz answer's thinking inside its container. It arrives as
  *  a trigger row in the exact register of the agent's reasoning rows
  *  (muted label + chevron + hover affordance); expanding opens the quote
- *  block — rail, 50% opacity, italics. The italics + the half-opacity
- *  text are the inner-voice signature; the rail marks it as learner
- *  material. No shell, no border: document material, full width.
+ *  block — rail, 50% opacity. The half-opacity text is the inner-voice
+ *  signature; the rail marks it as learner material. (Upright since
+ *  2026-12-22, owner: Chinese has no italics, so slanted text is a
+ *  distorted one.) No shell, no border: document material, full width.
  *
- *  The glance-level law (owner): user thinking = rail + 50% italic;
+ *  The glance-level law (owner): user thinking = rail + 50%;
  *  agent thinking = no rail.
  *
  *  THE DOCUMENT, ALL-IN (owner rounds two+three, 2026-10-07): no chat
@@ -100,7 +101,7 @@ export function ThinkingBlock({
 			</button>
 			{open && (
 				<div>{text && (() => {
-					const plain = <span className="lh-prose mt-1.5 block whitespace-pre-wrap text-[15px] italic text-foreground/50"><MathPathText text={text} /></span>;
+					const plain = <span className="lh-prose mt-1.5 block whitespace-pre-wrap text-[15px] text-foreground/50"><MathPathText text={text} /></span>;
 					return template ? <FilledTemplate template={template} text={text} fallback={plain} className="mt-1.5 text-sm text-foreground/70" /> : plain;
 				})()}<SubmittedImages images={images} /></div>
 			)}

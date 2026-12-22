@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { questionDockStrings, useQuestionDockStrings } from "@/components/i18n/question-dock";
+import { serverText } from "@/components/i18n/server-text";
 import { useAppLocale } from "@/components/app-locale";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -91,9 +92,15 @@ const QC_LABEL = "mb-1 text-xs font-medium uppercase tracking-wide text-muted-fo
 const QC_QUESTION = "mb-3 font-medium";
 const QC_CONTEXT = "mb-3 text-sm text-muted-foreground";
 const QC_OPTION_LIST = "flex flex-col gap-2 pb-2";
-const QC_OPTION_ROW = "flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors";
+// The theme's own border is too faint around a choice in the dark. (The "!":
+// globals.css sets every element's border color outside the layers, which
+// beats a plain border-color utility.)
+const QC_OPTION_ROW = "flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors dark:border-foreground/20!";
 const QC_OPTION_MARK = "flex size-4 shrink-0 items-center justify-center border";
-const QC_OPTION_LETTER = "text-[0.625rem] font-medium leading-none";
+const QC_OPTION_LETTER = "text-[0.625rem] font-semibold leading-none";
+// Unpicked: the mark's ring, and the letter, which is also the key that picks it.
+const QC_MARK_OFF = "border-muted-foreground/60!";
+const QC_LETTER_OFF = "text-foreground/80";
 const QC_OTHER_INPUT = "lh-input w-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground";
 // The confidence row has no separator: its padding (CONFIDENCE_ROW_PAD,
 // question-layout.ts) centers the slider between the last option (whose
@@ -118,6 +125,13 @@ export function questionCardLabel(tool: string | undefined, kind: string, questi
 	if (kind === "quiz") return questionType === "predict" ? label.prediction : label.check;
 	if (kind === "explain") return format === "numeric" ? label.numeric : label.explain;
 	return label.question;
+}
+
+/** The A–Z letter a key press types, whatever the case; on a layout without
+ *  Latin letters, the letter printed at that key's place. */
+function pressedLetter(e: KeyboardEvent): string | undefined {
+	if (/^[a-z]$/i.test(e.key)) return e.key.toUpperCase();
+	return e.key.length === 1 && e.key > "\x7f" ? /^Key([A-Z])$/.exec(e.code)?.[1] : undefined;
 }
 
 /** What an answered card knows of the question it answered. Rendered
@@ -155,7 +169,7 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent, local
 		el("div", QC_QUESTION, ...contents(c.question)),
 	);
 	if (c.context) question.append(el("div", QC_CONTEXT, ...contents(c.context)));
-	const mark = (round: boolean) => el("span", cn(QC_OPTION_MARK, round ? "rounded-full" : "rounded-sm", "border-muted-foreground/40"));
+	const mark = (round: boolean) => el("span", cn(QC_OPTION_MARK, round ? "rounded-full" : "rounded-sm", QC_MARK_OFF));
 	const list = el("div", QC_OPTION_LIST);
 	for (const [i, option] of c.options.entries()) {
 		const icon = mark(!c.multiSelect);
@@ -838,7 +852,7 @@ function QuestionDockForm({
 		message === CHALLENGE_HINT_UNAVAILABLE ? dockT.challengeHintUnavailable
 			: message === CHECK_UNAVAILABLE ? dockT.checkUnavailable
 				: message === ANSWER_TOO_LONG ? dockT.answerTooLong(HINT_WORKING_MAX.toLocaleString("en-US"))
-					: message;
+					: serverText(message, locale);
 	// Show answer submits directly: it waits for what a submission waits for.
 	const showAnswerHeld = checking || !!preparing || compactionRunning || !answerAssist?.ready || answerAssist.busy;
 	const showAnswer = async () => {
@@ -927,7 +941,8 @@ function QuestionDockForm({
 	   CLAMPED at the ends, no wrap (owner: faster to navigate when the
 	   walk stops at the last row). Space acts on the walked row exactly
 	   like a click (multi toggles, single displaces; Other also focuses
-	   its input for typing), Enter submits once an answer exists.
+	   its input for typing), Enter submits once an answer exists. A
+	   displayed option letter picks its option directly (owner, 2026-12-22).
 	   Tab toggles FOCUS between the thinking field and the answer rows
 	   (owner round 3) — nothing else; Shift+Tab is NOT ours (the global
 	   thinking-level cycle owns it). Two guards keep native behavior
@@ -937,6 +952,8 @@ function QuestionDockForm({
 	   The listener is document-level and lives only while the dock is
 	   expanded — collapsed, the bar's native Enter expands it. */
 	const [kbdIdx, setKbdIdx] = useState<number | null>(null);
+	/** A clicked row takes the walk's highlight along, once there is one. */
+	const walkTo = (row: number) => setKbdIdx((current) => (current === null ? null : row));
 	const otherInputRef = useRef<HTMLDivElement>(null);
 	const thinkingRef = useRef<HTMLDivElement>(null);
 	const answerRef = useRef<HTMLDivElement>(null);
@@ -1049,6 +1066,17 @@ function QuestionDockForm({
 			// Keys from a typing surface keep their meaning (arrows move
 			// the caret, space types).
 			if (typing || modded) return;
+			// An option's letter is a click on it, once per press; the walk
+			// goes on from there.
+			const letter = pressedLetter(e);
+			const lettered = letter && t?.tagName !== "SELECT" ? qd.options.findIndex((_, i) => displayedOptionLetter(qd.optionOrder, i + 1) === letter) : -1;
+			if (lettered >= 0) {
+				e.preventDefault();
+				if (e.repeat) return;
+				setKbdIdx(lettered);
+				toggle(lettered);
+				return;
+			}
 			if (e.key === "ArrowDown") {
 				e.preventDefault();
 				const next = Math.min((kbdIdx ?? -1) + 1, rowCount - 1);
@@ -1300,6 +1328,7 @@ function QuestionDockForm({
 								labelPress.current = null;
 								if (outcome === "selected") return;
 								if (outcome === "wobble") e.currentTarget.ownerDocument.defaultView?.getSelection()?.removeAllRanges();
+								walkTo(i);
 								toggle(i);
 							}}
 							className={cn(
@@ -1312,11 +1341,11 @@ function QuestionDockForm({
 								className={cn(
 									QC_OPTION_MARK,
 									qd.mode === "multi-select" ? "rounded-sm" : "rounded-full",
-									isSel ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+									isSel ? "border-primary bg-primary text-primary-foreground" : QC_MARK_OFF,
 								)}
 							>
 								{letter ? (
-									<span data-option-letter={letter} className={cn(QC_OPTION_LETTER, !isSel && "text-muted-foreground/70")}>
+									<span data-option-letter={letter} className={cn(QC_OPTION_LETTER, !isSel && QC_LETTER_OFF)}>
 										{letter}
 									</span>
 								) : isSel && (
@@ -1351,6 +1380,7 @@ function QuestionDockForm({
 					<button
 						type="button"
 						onClick={() => {
+							walkTo(optionCount);
 							if (!checking) setSel((prev) => ({ ...prev, selected: new Set(), otherSelected: false, dontKnow: !prev.dontKnow }));
 						}}
 						data-kbdrow={optionCount}
@@ -1368,7 +1398,7 @@ function QuestionDockForm({
 								QC_OPTION_MARK, "rounded-full",
 								sel.dontKnow
 									? "border-primary bg-primary text-primary-foreground"
-									: "border-muted-foreground/40",
+									: QC_MARK_OFF,
 							)}
 						>
 							{sel.dontKnow && <span className="size-1.5 rounded-full bg-current" />}
@@ -1383,7 +1413,7 @@ function QuestionDockForm({
 						aria-checked={sel.otherSelected}
 						data-testid="other-option"
 						data-kbdrow={optionCount}
-						onClick={selectOther}
+						onClick={() => { walkTo(optionCount); selectOther(); }}
 						className={cn(
 							QC_OPTION_ROW,
 							sel.otherSelected ? "border-primary bg-accent" : "border-dashed hover:bg-accent/50",
@@ -1396,7 +1426,7 @@ function QuestionDockForm({
 								qd.mode === "multi-select" ? "rounded-sm" : "rounded-full",
 								sel.otherSelected
 									? "border-primary bg-primary text-primary-foreground"
-									: "border-muted-foreground/40",
+									: QC_MARK_OFF,
 							)}
 						>
 							{sel.otherSelected && (

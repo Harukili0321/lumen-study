@@ -9,6 +9,7 @@ import { costLabel, formatTokens } from "@/components/usage-format";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { useAppLocale } from "@/components/app-locale";
 import { activityStrings } from "@/components/i18n/activity";
+import { transcriptCardStrings } from "@/components/i18n/transcript-cards";
 
 /**
  * THE BACKGROUND-AGENTS SECTION (owner, sidebar round — the successor of
@@ -220,6 +221,7 @@ export interface ActivityBlob {
 /** Merge the feed into one oldest-first blob list (the stable blob order). */
 export function toBlobs(feed: ActivityFeed, locale: AppLanguage = "en"): ActivityBlob[] {
 	const s = activityStrings(locale);
+	const { jobLine } = transcriptCardStrings(locale);
 	const blobs: ActivityBlob[] = feed.jobs.map((job) => {
 		const usage = job.usage;
 		let context: ActivityBlob["context"] = null;
@@ -263,7 +265,7 @@ export function toBlobs(feed: ActivityFeed, locale: AppLanguage = "en"): Activit
 				? s.needsModelSetup
 				: isProviderKeyRefusal(job.error)
 					? s.needsProviderKey
-					: (job.activity ?? ""),
+					: jobLine(job.activity ?? ""),
 			model: usage?.model,
 			steps: usage?.steps,
 		};
@@ -277,7 +279,7 @@ export function toBlobs(feed: ActivityFeed, locale: AppLanguage = "en"): Activit
 			context: task.contextLimit !== null && last?.inputTokens !== undefined
 				? { used: last.inputTokens + (last.outputTokens ?? 0) + (last.cacheReadTokens ?? 0) + (last.cacheWriteTokens ?? 0), limit: task.contextLimit }
 				: null,
-			activity: task.activity ?? s.phase[task.status] ?? task.status,
+			activity: task.activity ? jobLine(task.activity) : s.phase[task.status] ?? task.status,
 			model: task.usage?.model ?? `${task.model.provider}:${task.model.id}`,
 			steps: task.usage?.steps,
 		});

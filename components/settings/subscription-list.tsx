@@ -16,6 +16,7 @@ import { useSettingsStrings } from "./strings";
 import { SubscriptionRow } from "./subscription-row";
 import { OnlineDot, UsageMeters, UsageUnavailable } from "./usage-meters";
 import { useSubscriptionUsage } from "./subscription-usage-client";
+import { serverText } from "@/components/i18n/server-text";
 
 const USAGE_PAGE: Record<SubscriptionUsageProviderId, string> = {
 	chatgpt: "https://chatgpt.com/settings/usage",
@@ -60,7 +61,7 @@ function ChatGPTRow() {
 		control={<ActionButton connected={!!active} testid={active ? undefined : "chatgpt-login"}
 			disabled={!ui.status.available || ui.busy || ui.status.pending}
 			onClick={() => active ? ui.manage(active.id) : ui.connect()} />}>
-		{ui.inlineError && <p role="alert" className="text-xs text-error">{ui.inlineError}</p>}
+		{ui.inlineError && <p role="alert" className="text-xs text-error">{serverText(ui.inlineError)}</p>}
 		{ui.warning && <div role="alert" data-testid="chatgpt-revocation-warning" className="rounded-sm border border-border px-3 py-2 text-xs text-muted-foreground">{s.chatgptRevocation}<button type="button" className="ml-2 cursor-pointer underline underline-offset-2" onClick={ui.dismissWarning}>{s.dismiss}</button></div>}
 		{active && <Usage providerId="chatgpt" />}
 	</SubscriptionRow>;
@@ -79,7 +80,7 @@ function NativeRow({ providerId }: { providerId: NativeSubscriptionProviderId })
 		control={<ActionButton connected={!!status.connectionId}
 			disabled={ui.busy || !status.available || ui.statuses.some((s) => s.pending)}
 			onClick={() => ui.open(providerId)} />}>
-		{status.error && <p role="alert" className="text-xs text-error">{status.error}</p>}
+		{status.error && <p role="alert" className="text-xs text-error">{serverText(status.error)}</p>}
 		{status.connected && <Usage providerId={providerId} />}
 	</SubscriptionRow>;
 }

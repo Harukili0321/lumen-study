@@ -49,8 +49,10 @@ import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { ReadingWidthToggle } from "@/components/reading-width-toggle";
 import { useSessionStrings } from "@/components/i18n/session";
 import { useAppLocale } from "@/components/app-locale";
+import { useHomeStrings } from "@/components/i18n/home";
+import { useServerText } from "@/components/i18n/server-text";
 import { dockStateKey } from "@/components/dock-state-key";
-import { clearOpeningPrompt, readOpeningImages, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
+import { clearOpeningPrompt, readOpeningImages, readOpeningPromptEntry, stashOpeningPrompt } from "@/components/opening-prompt";
 import { useDraftImages } from "@/components/draft-images";
 import { draftImage, imagesOf, type DraftImage } from "@/components/pasted-images";
 import type { ImageContent } from "@earendil-works/pi-ai";
@@ -73,6 +75,7 @@ import { JobsContext } from "@/components/jobs-context";
 import { QuestionAttachmentList, QuestionAttachmentRecordsContext, hasQuestionAttachments, questionAttachmentsSourceId, useQuestionAttachmentRecords } from "@/components/question-attachments";
 import { readQuestionAttachments } from "@/src/core";
 import { StatsBar } from "@/components/stats-bar";
+import { TurnErrorBar } from "@/components/turn-error-bar";
 import { isUntouchedRename } from "@/components/regenerate-title";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import {
@@ -398,6 +401,8 @@ export function Chat({
 	const intakeLockView = useIntakeLock(intakeLock);
 	// The page's own text in the app's language (components/i18n/session.ts).
 	const str = useSessionStrings();
+	const { openingFailure } = useHomeStrings();
+	const said = useServerText();
 	// A send while locked opens the quick identity check; once it has been
 	// closed, the dock is the "Verification Required" button.
 	// The draft rides along to the verification flow and back.
@@ -2987,17 +2992,8 @@ ${draft}` : item.text);
 									activity={activityOf(messages.at(-1)?.role === "assistant" ? messages.at(-1)?.parts : undefined, evaluating)}
 								/>
 							)}
-							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (
-								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>{str.somethingWentWrong}{error.refusalLabel ? `[${error.refusalLabel}] ` : ""}{error.message}</span>
-									{retryable && (
-										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
-											{str.retry}
-										</Button>
-									)}
-								</div>
-							)}
+							{openingError && <p role="alert" className="text-sm text-destructive">{openingFailure}</p>}
+							{error && <TurnErrorBar message={error.message} refusalLabel={error.refusalLabel} onRetry={retryable ? retryFailedTurn : undefined} />}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):
@@ -3025,7 +3021,7 @@ ${draft}` : item.text);
 					onPreparePluginQuestion={preparePluginQuestion}
 					preparing={submissionRunner.occupied || setSending}
 					preparationStatus={<>
-						{preparationError && <p role="alert" className="px-4 py-2 text-sm text-destructive">{preparationError}</p>}
+						{preparationError && <p role="alert" className="px-4 py-2 text-sm text-destructive">{said(preparationError)}</p>}
 					</>}
 					pluginQuestion={pendingPlugin}
 					pluginDraft={pendingPlugin ? pluginQuestionDraft(pendingPlugin) : undefined}

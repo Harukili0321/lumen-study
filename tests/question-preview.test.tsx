@@ -1,6 +1,7 @@
 import React, { act } from "react";
 (globalThis as { React?: typeof React }).React = React;
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
@@ -164,6 +165,15 @@ describe("collapsed question inline preview", () => {
 		for (const css of ["[&_.katex]:align-middle", "[&_.katex]:leading-[0]!"]) assert.ok(renderer.classList.contains(css));
 		assert.ok(!renderer.classList.contains("text-ellipsis"), "only the explicit marker owns dots; CSS must not add another ellipsis");
 		for (const css of ["inline-block", "align-middle", "leading-none"]) assert.ok(document.querySelector("code")!.classList.contains(css), "padded inline code also fits the slot");
+	});
+
+	it("drops the lesson's glyph room around a formula: with it every formula measured taller than the slot", () => {
+		const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+		const room = css.indexOf("[data-session-surface] :not(.katex-display) > .katex,\n[data-session-surface] .lh-nobreak:has(.katex) {");
+		const teaser = /\[data-session-surface\] \[data-question-preview\] \.katex \{([^}]*)\}/.exec(css);
+		assert.ok(room > 0 && teaser && teaser.index > room, "same specificity: the later rule wins");
+		assert.match(teaser[1]!, /padding: 0;/);
+		assert.match(teaser[1]!, /margin: 0;/);
 	});
 
 	it("cuts before a measured over-tall inline formula, including inside formatting, and resets for a new question", async () => {

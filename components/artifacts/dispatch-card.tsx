@@ -9,6 +9,7 @@ import { BrailleSpinner } from "@/components/braille-spinner";
 import { useFigureWindow, type FigureWindowApi } from "@/components/figure-window-context";
 import { demoItemKey, drawingItemKey, figureItemKey, type FigureWindowItem } from "@/components/figure-window-items";
 import { useFigureStrings } from "@/components/i18n/figures";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,13 +29,6 @@ import { cn } from "@/lib/utils";
  * the transcript, and this line is the way back to it once the window is
  * closed. It stays a button after the delivery (the same window item).
  */
-const KIND_LABEL: Record<JobKind, string> = {
-	research: "Research agent",
-	demo: "Demo agent",
-	visual: "Figure agent",
-	pdf: "PDF reader",
-	plugin: "Plugin worker",
-};
 
 /** The window's item for a finished figure or demo job: the figure or demo
  *  itself (one key before and after its delivery), else the drawing that
@@ -51,9 +45,10 @@ function finishedJobItem(api: FigureWindowApi, job: JobRecord): FigureWindowItem
 export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: JobKind }) {
 	const jobs = useContext(JobsContext);
 	const windowApi = useFigureWindow();
-	const t = useFigureStrings();
+	const figures = useFigureStrings();
+	const t = useTranscriptCardStrings();
 	const job = jobs.find((j) => j.toolCallId === toolCallId) ?? null;
-	const label = kind === "plugin" ? job?.plugin?.label || job?.plugin?.toolName || KIND_LABEL.plugin : KIND_LABEL[kind];
+	const label = kind === "plugin" ? job?.plugin?.label || job?.plugin?.toolName || t.agent.plugin : t.agent[kind];
 
 	if (!job || job.status === "running") {
 		return <DispatchActivityCard job={job} label={label} />;
@@ -65,10 +60,10 @@ export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: J
 	// whose key is gone reads as the key being needed — the deep-link
 	// lands on the SetupDialog's first-key stage on its own.
 	if (isModelsRefusal(job.error)) {
-		return <DispatchRefusedCard label={label} line="needs model setup" button="Set up models" />;
+		return <DispatchRefusedCard label={label} line={t.needsModels} button={t.setUpModels} />;
 	}
 	if (isProviderKeyRefusal(job.error)) {
-		return <DispatchRefusedCard label={label} line="needs a provider key" button="Add a key" />;
+		return <DispatchRefusedCard label={label} line={t.needsKey} button={t.addKey} />;
 	}
 	const failed = job.status === "error";
 	const item = !failed && windowApi ? finishedJobItem(windowApi, job) : undefined;
@@ -80,16 +75,16 @@ export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: J
 				data-testid="dispatch-settled"
 				data-item-kind={item.kind}
 				aria-pressed={showing}
-				title={showing ? t.closeFigureWindow : t.showInFigureWindow}
+				title={showing ? figures.closeFigureWindow : figures.showInFigureWindow}
 				onClick={() => windowApi.toggle(item)}
 				className="-mx-1.5 flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
 			>
 				<CheckIcon className="size-3.5" />
 				<span className="font-medium uppercase tracking-wide">{label}</span>
-				<span>finished</span>
+				<span>{t.finished}</span>
 				<span className={cn("ml-1 flex shrink-0 items-center gap-1", showing && "text-primary")}>
 					<PanelTopOpenIcon aria-hidden className="size-3.5" />
-					{showing ? t.rowShowing : t.rowOpen}
+					{showing ? figures.rowShowing : figures.rowOpen}
 				</span>
 			</button>
 		);
@@ -101,7 +96,7 @@ export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: J
 		>
 			{failed ? <XIcon className="size-3.5 text-error" /> : <CheckIcon className="size-3.5" />}
 			<span className="font-medium uppercase tracking-wide">{label}</span>
-			<span>{failed ? "failed" : "finished"}</span>
+			<span>{failed ? t.failed : t.finished}</span>
 		</div>
 	);
 }
@@ -132,6 +127,7 @@ function DispatchRefusedCard({ label, line, button }: { label: string; line: str
 }
 
 function DispatchActivityCard({ job, label }: { job: JobRecord | null; label: string }) {
+	const t = useTranscriptCardStrings();
 	const createdAt = job?.createdAt;
 	const createdMs = createdAt ? Date.parse(createdAt) : Number.NaN;
 	const [now, setNow] = useState(() => Date.now());
@@ -156,18 +152,18 @@ function DispatchActivityCard({ job, label }: { job: JobRecord | null; label: st
 				    the Braille spinner replaces the pulsing dot — one indicator
 				    everywhere. This is the ONLY dispatch-card change; the card's
 				    shape is untouched. */}
-				<BrailleSpinner label={`${label} running`} />
+				<BrailleSpinner label={t.agentRunning(label)} />
 				{label}
-				{elapsed !== null && <span className="font-normal">· {elapsed}s</span>}
+				{elapsed !== null && <span className="font-normal">{t.elapsed(elapsed)}</span>}
 			</div>
 			{job?.activity && (
 				<div className="mt-1 truncate text-sm text-muted-foreground" data-testid="dispatch-activity-line">
-					{job.activity}
+					{t.jobLine(job.activity)}
 				</div>
 			)}
 			{!job && (
 				<div className="mt-1 text-sm text-muted-foreground" data-testid="dispatch-pending">
-					Dispatched…
+					{t.dispatched}
 				</div>
 			)}
 		</div>

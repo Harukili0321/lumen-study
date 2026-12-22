@@ -32,7 +32,7 @@ import { SESSION_MOVED_EVENT, announceSessionMoved, type SessionMovedDetail } fr
 import { archiveRedirect } from "@/components/session-archive";
 import { pruneSelection, rangeSelection, rowClickAction, selectedInOrder, toggleSelection } from "@/components/session-selection";
 import { SESSION_SEEN_KEY, SESSION_UNREAD_KEY, dropSeenMarks, isUnread, markSeen, mergeSeenMarks, parseManualUnread, parseSeenMarks, reconcileSeenMarks, setManualUnread, type ManualUnread, type SeenMarks } from "@/components/session-seen";
-import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW, sidebarNameFont, sidebarRail, sidebarRowBox, useOpenFolders, useSidebarDrop } from "@/components/sidebar-folders";
+import { NewFolderRow, RowMenuButton, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW, SIDEBAR_ROW_HOVER, sidebarNameFont, sidebarRail, sidebarRowBox, useOpenFolders, useSidebarDrop } from "@/components/sidebar-folders";
 import { useAppearance } from "@/components/settings/appearance";
 import { SourceDragRow } from "@/components/source-folder-tree";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
@@ -50,6 +50,7 @@ import { StartupMessage, type StartupMessageOffer } from "@/components/startup-m
 import { AccountMenu } from "@/components/account-menu";
 import { useAppLocale } from "@/components/app-locale";
 import { sidebarStrings, useSidebarStrings } from "@/components/i18n/sidebar";
+import { serverText } from "@/components/i18n/server-text";
 
 /**
  * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
@@ -404,7 +405,8 @@ export function SessionRow({
 			data-session-id={chat.id}
 			data-multi-selected={multiSelected ? "true" : undefined}
 			className={cn(
-				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent",
+				"relative flex w-full items-center gap-2 pr-3 text-left",
+				SIDEBAR_ROW_HOVER,
 				compact ? SIDEBAR_COMPACT_ROW : "py-2",
 				active && "bg-accent",
 				kbdSelected && !active && "bg-accent/60 ring-1 ring-inset ring-border",
@@ -789,9 +791,10 @@ function SessionsSidebar() {
 	   redesign, owner 2026-12-11) ── Right-click a session row → the session
 	   menu, opened where the pointer was: Pin / Mark as unread / Rename /
 	   Regenerate title / Export, then the moves, then Archive / Delete, and —
-	   below a rule — the extraction coverage block. The anchor is the row
-	   that was right-clicked (the menu's layer owner; a pointerdown on it
-	   does not close the menu). */
+	   below a rule — the extraction coverage block. The row's "⋯" opens the
+	   same menu under itself. The anchor is the row that was right-clicked,
+	   or the "⋯" (the menu's layer owner; a pointerdown on it does not close
+	   the menu). */
 	const [ctxChatId, setCtxChatId] = useState<string | null>(null);
 	const ctxAnchorRef = useRef<HTMLElement | null>(null);
 	const [ctxPoint, setCtxPoint] = useState<MenuPoint | null>(null);
@@ -851,10 +854,9 @@ function SessionsSidebar() {
 	// menu or its row closes it; Esc is CLAIMED so it never also aborts a
 	// turn or folds the sidebar. Right-clicking another row re-anchors: its
 	// pointerdown closes this menu, its contextmenu opens the next.
-	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
-		e.preventDefault(); // suppress the native menu
-		ctxAnchorRef.current = e.currentTarget;
-		setCtxPoint(menuPointOf(e));
+	const openContext = (anchor: HTMLElement, point: MenuPoint | null, chat: ChatListItem) => {
+		ctxAnchorRef.current = anchor;
+		setCtxPoint(point);
 		setCtxFolderId(null);
 		// Right-click inside a 2+ selection: the batch menu.
 		setCtxBatch(selected.size >= 2 && selected.has(chat.id));
@@ -1059,10 +1061,9 @@ function SessionsSidebar() {
 	const [ctxFolderId, setCtxFolderId] = useState<string | null>(null);
 	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string; copy: DeleteDialogCopy; scope: FolderDeletionScope } | null>(null);
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
-	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
-		e.preventDefault();
-		folderAnchorRef.current = e.currentTarget;
-		setCtxPoint(menuPointOf(e));
+	const openFolderContext = (anchor: HTMLElement, point: MenuPoint | null, id: string) => {
+		folderAnchorRef.current = anchor;
+		setCtxPoint(point);
 		setCtxChatId(null);
 		setCtxFolderId(id);
 	};
@@ -1119,8 +1120,8 @@ function SessionsSidebar() {
 	// folder; a pinned row is not (its folder is not where it shows).
 	const renderSession = (c: ChatListItem, depth: number, dropTarget: boolean) => (
 		<SourceDragRow key={c.id} kind="source" id={c.id} name={c.title} enabled={Boolean(organization) && renamingId !== c.id}
-			sessionDragIds={dragSessionIds(shownIds, selected, c.id)}
-				className="relative" style={{ marginLeft: sidebarRowBox(depth).marginLeft }} {...(dropTarget ? folderDrop.dropProps(placedFolder(c.id)) : {})}>
+			sessionDragIds={dragSessionIds(shownIds, selected, c.id)} data-menu-open={ctxChatId === c.id ? "" : undefined}
+				className="group/row relative" style={{ marginLeft: sidebarRowBox(depth).marginLeft }} {...(dropTarget ? folderDrop.dropProps(placedFolder(c.id)) : {})}>
 			{renamingId === c.id ? (
 				<RenameRow
 					chat={c}
@@ -1130,6 +1131,7 @@ function SessionsSidebar() {
 					onCancel={() => setRenamingId(null)}
 				/>
 			) : (
+				<>
 				<SessionRow
 					chat={c}
 					depth={depth}
@@ -1140,8 +1142,14 @@ function SessionsSidebar() {
 					titlePending={regeneratingIds.has(c.id)}
 					unread={isUnread(c, seen, openSessionId, manualUnread)}
 					onOpen={(e) => onRowClick(e, c)}
-					onContextMenu={(e) => openContext(e, c)}
+					onContextMenu={(e) => {
+						e.preventDefault(); // suppress the native menu
+						openContext(e.currentTarget, menuPointOf(e), c);
+					}}
 				/>
+				<RowMenuButton name={c.title} open={ctxChatId === c.id}
+					onOpen={(button) => { if (ctxChatId === c.id && ctxAnchorRef.current === button) setCtxChatId(null); else openContext(button, null, c); }} />
+				</>
 			)}
 		</SourceDragRow>
 	);
@@ -1171,7 +1179,12 @@ function SessionsSidebar() {
 					dropActive={folderDrop.dropTarget === folder.id}
 					renaming={renamingFolderId === folder.id}
 					onToggle={() => toggleFolder(folder.id)}
-					onContextMenu={(e) => openFolderContext(e, folder.id)}
+					onContextMenu={(e) => {
+						e.preventDefault();
+						openFolderContext(e.currentTarget, menuPointOf(e), folder.id);
+					}}
+					menuOpen={ctxFolderId === folder.id}
+					onMenuButton={(button) => { if (ctxFolderId === folder.id && folderAnchorRef.current === button) setCtxFolderId(null); else openFolderContext(button, null, folder.id); }}
 					onRename={(name) => changeFolders({ action: "rename-folder", id: folder.id, name })}
 					onRenameDone={() => setRenamingFolderId(null)}
 				/>
@@ -1383,14 +1396,14 @@ function SessionsSidebar() {
 
 				{folderFailure && (
 					<div role="alert" data-testid="sidebar-folder-error" className="mx-3 mt-2 flex items-start gap-2 text-xs text-error">
-						<span className="min-w-0 flex-1">{folderFailure}</span>
+						<span className="min-w-0 flex-1">{serverText(folderFailure, locale)}</span>
 						<button type="button" onClick={clearFolderFailure} className="shrink-0 text-muted-foreground hover:text-foreground">{s.dismiss}</button>
 					</div>
 				)}
 
 				{moveFailure && (
 					<div role="alert" data-testid="sidebar-move-error" className="mx-3 mt-2 flex items-start gap-2 text-xs text-error">
-						<span className="min-w-0 flex-1">{moveFailure}</span>
+						<span className="min-w-0 flex-1">{serverText(moveFailure, locale)}</span>
 						<button type="button" onClick={() => setMoveFailure(null)} className="shrink-0 text-muted-foreground hover:text-foreground">{s.dismiss}</button>
 					</div>
 				)}
@@ -1418,7 +1431,7 @@ function SessionsSidebar() {
 
 				{titleFailure && (
 					<div role="alert" data-testid="sidebar-title-error" className="mx-3 mt-2 flex items-start gap-2 text-xs text-error">
-						<span className="min-w-0 flex-1">{titleFailure}</span>
+						<span className="min-w-0 flex-1">{serverText(titleFailure, locale)}</span>
 						<button type="button" onClick={() => setTitleFailure(null)} className="shrink-0 text-muted-foreground hover:text-foreground">{s.dismiss}</button>
 					</div>
 				)}

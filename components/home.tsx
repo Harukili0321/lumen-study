@@ -342,7 +342,7 @@ export function Home({
 					<button
 						type="submit"
 						aria-label={t.startSession}
-						data-lh-primary=""
+						data-lh-primary="send"
 						disabled={(!topic.trim() && !dictation.active && topicImages.images.length === 0) || busy}
 						className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-40"
 					>

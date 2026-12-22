@@ -23,7 +23,7 @@ function fixture({ packaged = true, updaterMissing = false, localBuild = false }
 	const windows: FakeWindow[] = [];
 	let enumerationFails = false;
 	let userData = "/fixture/custom-user-data";
-	let menu: { submenu?: { label?: string; click?: () => void }[] }[] = [];
+	let menu: { label?: string; submenu?: { label?: string; click?: () => void }[] }[] = [];
 	class FakeUpdater extends EventEmitter {
 		checks = 0;
 		autoDownload = false;
@@ -78,6 +78,7 @@ function fixture({ packaged = true, updaterMissing = false, localBuild = false }
 		requestSingleInstanceLock: () => false,
 		quit() {},
 		whenReady: async () => {},
+		getLocale: () => "en-US",
 	});
 	const electron = {
 		app, BrowserWindow: FakeWindow,
@@ -124,6 +125,7 @@ function fixture({ packaged = true, updaterMissing = false, localBuild = false }
 		state: () => JSON.parse(JSON.stringify(run("updateState"))),
 		check: async (manual = false) => { run(`checkForUpdates({ manual: ${manual} })`); await Promise.resolve(); await Promise.resolve(); },
 		menuCheck: () => menu[0]!.submenu!.find(item => item.label === "Check for Updates…")!.click!(),
+		menu: () => menu,
 	};
 }
 
@@ -312,6 +314,18 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		win.emit("closed");
 		install({ sender, senderFrame: sender.mainFrame });
 		assert.deepEqual(f.order, ["SIGTERM", "install"], "closing the window revokes its membership");
+	});
+
+	it("names every menu item in Chinese when the app is, and follows a changed language at the next focus", async () => {
+		const f = fixture(); f.setSettings({ general: { language: "zh" } }); await f.run("main()");
+		// Array.from: the menu comes from the fixture's own realm.
+		const names = () => Array.from(f.menu(), item => item.label);
+		assert.deepEqual(names(), ["LearnHarness", "编辑", "显示", "窗口"]);
+		const items = Array.from(f.menu()).flatMap(item => Array.from(item.submenu ?? [])).filter(item => (item as { type?: string }).type !== "separator");
+		assert.deepEqual(items.filter(item => !/[一-龥]/.test(item.label ?? "")), [], "Electron would label a bare role in English");
+		f.setSettings({ general: { language: "en" } });
+		f.app.emit("browser-window-focus");
+		assert.deepEqual(names(), ["LearnHarness", "Edit", "View", undefined]);
 	});
 
 	it("menu restores/focuses a minimized window, opens General, and manually checks while OFF", async () => {

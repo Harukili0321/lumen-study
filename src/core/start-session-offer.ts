@@ -1,4 +1,5 @@
 import { Type, type Static } from "typebox";
+import { OPENING_LINES } from "./practice-offer.ts";
 
 /** An agent's offer of a new teaching session: the input of the
  *  `start_session` tool. Clicking the card's button creates the session in
@@ -38,7 +39,7 @@ export function parseStartSessionDetails(output: unknown): StartSessionDetails |
 
 /** The new session's first message: the agent's words plus the material
  *  paths, always present whatever the agent wrote. */
-export function startSessionOpeningMessage(details: Pick<StartSessionDetails, "message" | "materials">): string {
+export function startSessionOpeningMessage(details: Pick<StartSessionDetails, "message" | "materials">, lines = OPENING_LINES): string {
 	const message = details.message.trim();
-	return details.materials.length > 0 ? `${message}\n\nMaterials: ${details.materials.join("; ")}` : message;
+	return details.materials.length > 0 ? `${message}\n\n${lines.materials(details.materials)}` : message;
 }

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { BookUserIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArtifactPartProps, MemoryCommitDetails } from "@/src/core";
+import { useServerText } from "@/components/i18n/server-text";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 
 /**
  * The memory_commit card: what an intake session just wrote to the
@@ -13,6 +15,8 @@ import type { ArtifactPartProps, MemoryCommitDetails } from "@/src/core";
  * saved. The details are OUR execute's output, not model-authored input.
  */
 export function MemoryCommitCard({ part }: ArtifactPartProps) {
+	const t = useTranscriptCardStrings().memory;
+	const said = useServerText();
 	const [open, setOpen] = useState(false);
 	const details = part.output as MemoryCommitDetails | undefined;
 	const results = Array.isArray(details?.results) ? details.results : [];
@@ -22,20 +26,18 @@ export function MemoryCommitCard({ part }: ArtifactPartProps) {
 	if (!details) {
 		return (
 			<div data-testid="memory-commit-card" className="my-3 rounded-xl border bg-card/60 p-3 text-sm text-muted-foreground">
-				{part.state === "output-error" ? "The memory update was malformed; the agent retried." : "Saving to memory…"}
+				{part.state === "output-error" ? t.retried : t.saving}
 			</div>
 		);
 	}
 	if (!details.ok) {
 		return (
 			<div data-testid="memory-commit-card" className="my-3 rounded-xl border bg-card/60 p-3 text-sm text-muted-foreground">
-				Memory was not changed: {details.error}
+				{t.unchanged(said(details.error ?? ""))}
 			</div>
 		);
 	}
-	const summary = results.length === 0
-		? "No changes"
-		: `${applied} change${applied === 1 ? "" : "s"} saved${rejected > 0 ? ` · ${rejected} rejected` : ""}`;
+	const summary = results.length === 0 ? t.none : t.saved(applied, rejected);
 	return (
 		<div data-testid="memory-commit-card" className="my-3 overflow-hidden rounded-xl border bg-card/60">
 			<button
@@ -47,7 +49,7 @@ export function MemoryCommitCard({ part }: ArtifactPartProps) {
 				className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors enabled:cursor-pointer enabled:hover:text-foreground"
 			>
 				<BookUserIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-				<span>Memory updated</span>
+				<span>{t.updated}</span>
 				<span className="min-w-0 flex-1 truncate normal-case tracking-normal">{summary}</span>
 				{results.length > 0 && (
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
@@ -57,7 +59,7 @@ export function MemoryCommitCard({ part }: ArtifactPartProps) {
 				<ul data-testid="memory-commit-body" className="space-y-1 border-t px-4 py-3 text-xs leading-relaxed text-muted-foreground">
 					{results.map((result, index) => (
 						<li key={index} className={result.ok ? undefined : "text-error"}>
-							{result.ok ? result.summary : `Rejected ${result.op}: ${result.error}`}
+							{result.ok ? said(result.summary) : t.rejected(result.op, said(result.error))}
 						</li>
 					))}
 				</ul>

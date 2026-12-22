@@ -380,6 +380,11 @@ export type AppLanguage = (typeof APP_LANGUAGES)[number];
 export function isAppLanguage(value: unknown): value is AppLanguage {
 	return typeof value === "string" && (APP_LANGUAGES as readonly string[]).includes(value);
 }
+/** The interface language for a system's: a language tag, or a whole
+ *  Accept-Language list (its first entry counts). zh-* is Chinese. */
+export function appLanguageOf(tags: string | null | undefined): AppLanguage {
+	return (tags ?? "").trim().toLowerCase().startsWith("zh") ? "zh" : "en";
+}
 
 export interface GeneralSettings {
 	/** Automatic startup/24h update checks (default ON). Manual checks bypass this. */

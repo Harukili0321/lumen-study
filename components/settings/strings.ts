@@ -37,6 +37,8 @@ const en = {
 	remove: "Remove",
 	retry: "Retry",
 	saveNotConfirmed: "Could not confirm saved settings. Your input has been kept.",
+	/** `section`: the part of the settings file that was being saved. */
+	saveFailed: (section: string, reason: string) => `${section}: ${reason}`,
 
 	// ── Section names (the left nav and each page's title) ──────────────
 	nav: {
@@ -72,7 +74,7 @@ const en = {
 	profileNameFailed: "The name could not be saved.",
 	profileNameTooLong: (max: number) => `Keep the name under ${max} characters.`,
 	language: "Language",
-	languageHint: "For Settings and the identity check. The rest of the app is still in English.",
+	languageHint: "For the app and its built-in plugins. Community plugins may have their own.",
 	languageEnglish: "English",
 	languageChinese: "中文",
 	version: (version: string) => `Version ${version || "unknown"}`,
@@ -124,6 +126,8 @@ const en = {
 	keyFor: (name: string) => `${name} key`,
 	getKey: "Get a key ↗",
 	keyNotSet: "not set",
+	/** After a key that comes from an environment variable. */
+	keyFromEnv: "env",
 	addProvider: "+ Add a provider",
 	customEndpoint: "Custom endpoint",
 	dictationHintBefore: "Create a ",
@@ -287,6 +291,9 @@ const en = {
 	memoryManagerHint: "Carries out what you type in the box below. Uses the main model unless you pick one here.",
 	memoryManagerFooter: "Used for memory instructions only",
 	memoryYou: "About you",
+	/** The built-in topic, stored under these English words. */
+	memoryProfileName: "Profile",
+	memoryProfileDescription: "Identity and background facts",
 	memoryTopics: "Topics",
 	memoryTopicsProject: (name: string) => `Topics of project: ${name}`,
 	memoryLoadError: "Memory could not be loaded.",
@@ -601,6 +608,9 @@ const en = {
 
 export type SettingsStrings = typeof en;
 
+/** The settings file's parts by the names this dialog gives them. */
+const SAVED_ZH: Record<string, string> = { general: "通用", agent: "导师", models: "模型", appearance: "外观", graph: "知识图谱", compaction: "长会话自动压缩", memory: "记忆" };
+
 const zh: SettingsStrings = {
 	settings: "设置",
 	close: "关闭",
@@ -627,6 +637,7 @@ const zh: SettingsStrings = {
 	remove: "移除",
 	retry: "重试",
 	saveNotConfirmed: "无法确认设置已保存，你的输入已保留。",
+	saveFailed: (section, reason) => `${SAVED_ZH[section] ?? section}：${reason}`,
 
 	nav: {
 		keys: "AI 服务",
@@ -660,7 +671,7 @@ const zh: SettingsStrings = {
 	profileNameFailed: "名称没能保存。",
 	profileNameTooLong: (max: number) => `名称不能超过 ${max} 个字符。`,
 	language: "语言",
-	languageHint: "用于设置和身份确认界面，应用的其余部分暂时仍是英文。",
+	languageHint: "用于整个应用和内置插件，社区插件可能仍是英文。",
 	languageEnglish: "English",
 	languageChinese: "中文",
 	version: (version) => `版本 ${version || "未知"}`,
@@ -696,8 +707,8 @@ const zh: SettingsStrings = {
 	billingClaudeHint: "API 密钥：走 Anthropic API；订阅：通过 Claude Code 使用你的 Claude 订阅。",
 	billingOpenAIHint: "API 密钥：走 OpenAI API；订阅：使用你的 ChatGPT 订阅。",
 	billingSaveFailed: "保存失败，请重试。",
-	subscriptionFastMode: "订阅也允许 fast mode",
-	subscriptionFastModeHint: "默认关闭。Claude Code 的 fast mode 会消耗额外用量额度，ChatGPT 会更快用完订阅额度。",
+	subscriptionFastMode: "订阅也允许快速模式",
+	subscriptionFastModeHint: "默认关闭。Claude Code 的快速模式会消耗额外用量额度，ChatGPT 会更快用完订阅额度。",
 	testKey: "测试",
 	testingKey: "测试中…",
 	keyTestOk: (model, seconds) => `连接正常 · 用 ${model} 测试 · ${seconds}s`,
@@ -711,6 +722,7 @@ const zh: SettingsStrings = {
 	keyFor: (name) => `${name} 密钥`,
 	getKey: "获取密钥 ↗",
 	keyNotSet: "未设置",
+	keyFromEnv: "环境变量",
 	addProvider: "+ 添加服务",
 	customEndpoint: "自定义接口",
 	dictationHintBefore: "创建一个 ",
@@ -870,6 +882,8 @@ const zh: SettingsStrings = {
 	memoryManagerHint: "负责执行你在下方输入框里写的指令。不选则使用主模型。",
 	memoryManagerFooter: "只用于记忆指令",
 	memoryYou: "关于你",
+	memoryProfileName: "基本信息",
+	memoryProfileDescription: "身份和背景",
 	memoryTopics: "主题",
 	memoryTopicsProject: (name: string) => `显示的主题所属项目：${name}`,
 	memoryLoadError: "记忆加载失败。",
@@ -931,6 +945,7 @@ const zh: SettingsStrings = {
 		"question-next-row": "题目 · 下一个选项",
 		"question-prev-row": "题目 · 上一个选项",
 		"question-pick-row": "题目 · 选中选项",
+		"question-pick-letter": "题目 · 按字母选中选项",
 		"question-submit": "题目 · 提交",
 	},
 	kbdFixed: "固定按键，属于这个界面",

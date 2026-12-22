@@ -50,12 +50,20 @@ export function parseOfferPracticeDetails(output: unknown): OfferPracticeDetails
 	return o as OfferPracticeDetails;
 }
 
+/** The app's own lines in an offered session's first message. The app passes
+ *  the words of its language. */
+export const OPENING_LINES = {
+	topic: (topic: string) => `Topic: ${topic}`,
+	covered: (titles: string[]) => `Covered: ${titles.join("; ")}`,
+	materials: (paths: string[]) => `Materials: ${paths.join("; ")}`,
+};
+
 /** The practice session's first message: the teacher's words plus the app's
  *  own lines (topic, covered node titles, material paths) — always present,
  *  whatever the teacher wrote. */
-export function practiceOpeningMessage(details: Pick<OfferPracticeDetails, "topic" | "nodes" | "materials" | "message">): string {
-	const lines = [details.message.trim(), "", `Topic: ${details.topic}`];
-	if (details.nodes.length > 0) lines.push(`Covered: ${details.nodes.map((n) => n.title).join("; ")}`);
-	if (details.materials.length > 0) lines.push(`Materials: ${details.materials.join("; ")}`);
-	return lines.join("\n");
+export function practiceOpeningMessage(details: Pick<OfferPracticeDetails, "topic" | "nodes" | "materials" | "message">, lines = OPENING_LINES): string {
+	const text = [details.message.trim(), "", lines.topic(details.topic)];
+	if (details.nodes.length > 0) text.push(lines.covered(details.nodes.map((n) => n.title)));
+	if (details.materials.length > 0) text.push(lines.materials(details.materials));
+	return text.join("\n");
 }

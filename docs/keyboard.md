@@ -95,6 +95,9 @@ While a select question is expanded and active:
 
 - **↑/↓** walk answer rows: options first, then **I don't know** (quiz) or
   **Other…** (ask). The walk stops at either end; it does not wrap.
+- **A, B, C…** pick the option showing that letter (single-select options),
+  exactly like clicking it; ↑/↓ then walk on from there. Letters typed in a
+  field stay text.
 - **Space** acts like clicking the walked row: toggles a multi-select option or
   picks a single-select option. Selecting Other focuses its input; Space on an
   already selected Other row deselects it without erasing its text.
@@ -102,7 +105,7 @@ While a select question is expanded and active:
 - **Tab** toggles between the thinking field and walked (or first) answer row.
   Focus follows the arrow walk while in the rows. The confidence slider is not
   part of this cycle. **Shift+Tab** remains the thinking-level shortcut.
-- Arrows and Space keep their text-editing meaning in typing fields; Alt/Ctrl/⌘
+- Letters, arrows and Space keep their text-editing meaning in typing fields; Alt/Ctrl/⌘
   combinations do not walk the dock. In Other, **Esc** leaves the input but
   keeps the answer selected.
 
@@ -111,7 +114,8 @@ submission conventions above.
 
 ## Question ask box
 
-The box under a builtin question in a teaching session, in every card state:
+The box under a builtin question in a teaching session, in every card state. It
+is one line until it is focused or holds text or an image:
 
 - **Enter** or **Mod+Enter** asks the teacher with the box text. Enter is always
   claimed here: an empty box asks nothing and never submits the answer.
@@ -162,7 +166,10 @@ The box under a builtin question in a teaching session, in every card state:
   the walk. Menus without a search field instead move button focus with wrapping
   **↑/↓**, support **Home/End**, and use native **Enter** activation.
 - **Find (Mod+F):** in the graph, focuses node search; with the chains view
-  open, focuses that view's search instead. In a session, opens a
+  open, focuses that view's search instead. The node search shows how many nodes
+  match; **Enter** brings them into view, close enough to read their names. When
+  they do not all fit, each **Enter** shows the next group and **Shift+Enter** the
+  previous one. In a session, opens a
   literal, case-insensitive search of displayed session text, including offscreen
   scroll content but excluding hidden/collapsed content, draft fields, and embedded
   documents. **Enter / Shift+Enter** in the Find field move to the next/previous

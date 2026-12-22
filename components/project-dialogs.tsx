@@ -8,6 +8,7 @@ import { DEFAULT_PROJECT_ID, PROJECT_GOAL_MAX, type AppLanguage } from "@/src/co
 import { useProject, type ProjectSummary } from "@/components/project-context";
 import { useAppLocale } from "@/components/app-locale";
 import { projectStrings } from "@/components/i18n/projects";
+import { serverText } from "@/components/i18n/server-text";
 
 /*
  * The two project dialogs behind the sidebar switcher: New project and
@@ -78,7 +79,7 @@ export function projectSettingsRequest(project: Pick<ProjectSummary, "name" | "i
 
 async function failureOf(res: Response, fallback: (status: number) => string): Promise<string> {
 	const body = (await res.json().catch(() => ({}))) as { error?: unknown };
-	return typeof body.error === "string" ? body.error : fallback(res.status);
+	return typeof body.error === "string" ? serverText(body.error) : fallback(res.status);
 }
 
 // ── shared frame ────────────────────────────────────────────────────────────

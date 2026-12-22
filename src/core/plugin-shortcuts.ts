@@ -64,20 +64,26 @@ export function pluginShortcutMatches(candidate: PluginShortcutCandidate, contex
 	if (context.surface === "session") return !!scope.sessions?.includes(context.kind);
 	return context.surface === "plugin-view" && context.pluginId === candidate.pluginId && !!scope.views?.includes(context.viewId);
 }
-export function resolvePluginShortcuts(candidates: readonly PluginShortcutCandidate[], overrides: Readonly<Record<string, unknown>>, core: ReadonlyMap<string, string>): ResolvedPluginShortcut[] {
+/** What a row's `reason` says. The app passes the words of its language. */
+export const PLUGIN_SHORTCUT_REASONS = {
+	notAllowed: "Not an allowed plugin action shortcut",
+	core: (action: string) => `Conflicts with core shortcut: ${action}`,
+	plugin: (plugin: string, action: string) => `Conflicts with ${plugin} · ${action}`,
+};
+export function resolvePluginShortcuts(candidates: readonly PluginShortcutCandidate[], overrides: Readonly<Record<string, unknown>>, core: ReadonlyMap<string, string>, reasons = PLUGIN_SHORTCUT_REASONS): ResolvedPluginShortcut[] {
 	const rows = candidates.map((candidate): ResolvedPluginShortcut => {
 		const user = Object.prototype.hasOwnProperty.call(overrides, candidate.id);
 		const binding = user ? overrides[candidate.id] : candidate.shortcut.defaultBinding ?? "";
 		const base = { ...candidate, binding: typeof binding === "string" ? binding : "", source: user ? "user" as const : "default" as const };
 		if (binding === "") return { ...base, status: "unbound" };
-		if (!isPluginShortcutBinding(binding)) return { ...base, status: "invalid", reason: "Not an allowed plugin action shortcut" };
-		if (core.has(binding)) return { ...base, status: "conflict", reason: `Conflicts with core shortcut: ${core.get(binding)}` };
+		if (!isPluginShortcutBinding(binding)) return { ...base, status: "invalid", reason: reasons.notAllowed };
+		if (core.has(binding)) return { ...base, status: "conflict", reason: reasons.core(core.get(binding)!) };
 		return { ...base, status: "active" };
 	});
 	for (const row of rows) {
 		if (!row.binding || !isPluginShortcutBinding(row.binding) || core.has(row.binding)) continue;
 		const other = rows.find(other => other !== row && other.binding === row.binding && pluginShortcutScopesOverlap(row, other) && (row.source === "default" || other.source === "user"));
-		if (other) { row.status = "conflict"; row.reason = `Conflicts with ${other.pluginName} · ${other.name}`; }
+		if (other) { row.status = "conflict"; row.reason = reasons.plugin(other.pluginName, other.name); }
 	}
 	return rows;
 }

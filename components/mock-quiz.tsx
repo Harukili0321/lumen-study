@@ -117,7 +117,7 @@ export function MockQuizLauncher({ disabled, onStart }: { disabled: boolean; onS
 							})}
 						</div>
 					</div>
-					<Button type="button" size="sm" data-testid="mock-quiz-start" onClick={() => { setOpen(false); onStart(choice); }}>
+					<Button type="button" size="sm" data-lh-primary="" data-testid="mock-quiz-start" onClick={() => { setOpen(false); onStart(choice); }}>
 						{t.start}
 					</Button>
 				</MenuShell>

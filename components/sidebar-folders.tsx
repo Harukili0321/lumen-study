@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { ChevronRightIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
 import { canMoveFolder, type OrganizationAction, type SourceFolder, type SourceOrganization } from "@/src/core";
 import { EditableSourceName, SOURCE_DRAG_TYPE, SourceDragRow } from "@/components/source-folder-tree";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,8 @@ import { useSidebarStrings } from "@/components/i18n/sidebar";
 /**
  * Session-sidebar folders (approved plan): the shared source organization
  * shown as a compact Chains-style tree. Clicking a folder row only opens or
- * closes it; right-click opens the folder menu (owned by the sidebar);
- * dragging reuses the Chains source/folder drag payload.
+ * closes it; right-click, or the "⋯" shown on hover, opens the folder menu
+ * (owned by the sidebar); dragging reuses the Chains source/folder drag payload.
  */
 
 /** Indent per tree level: the chevron (14px) + its gap (4px), so a child
@@ -36,6 +36,37 @@ export const sidebarFolderBox = (depth: number) => ({ marginLeft: sidebarRuleIns
 export const SIDEBAR_COMPACT_ROW = "h-8";
 /** Session and folder names: 14px sans in both list densities. */
 export const sidebarNameFont = (_compact: boolean) => "font-ui font-normal text-sm leading-5";
+
+/** A session or folder row's highlight, kept while the pointer is on the row's
+ *  "⋯" or its menu is open. */
+export const SIDEBAR_ROW_HOVER = "hover:bg-accent group-hover/row:bg-accent group-data-[menu-open]/row:bg-accent";
+
+/** The "⋯" at a row's right edge (owner, 2026-12-22): it shows while the row is
+ *  hovered or its menu is open, and opens the row's right-click menu. It lies
+ *  over the row's own mark (dumbbell, status dot) in the row's highlight and
+ *  fades the end of a long name. Touch screens have no hover: there the row
+ *  keeps its taps, and a long press opens the menu. */
+export function RowMenuButton({ name, open, onOpen }: { name: string; open: boolean; onOpen: (button: HTMLElement) => void }) {
+	const s = useSidebarStrings();
+	return (
+		<button
+			type="button"
+			data-testid="row-menu"
+			aria-label={s.moreFor(name)}
+			aria-haspopup="menu"
+			aria-expanded={open}
+			title={s.more}
+			onClick={(event) => onOpen(event.currentTarget)}
+			className={cn(
+				"absolute inset-y-px right-2 flex w-8 items-center justify-center rounded-r-lg bg-accent text-muted-foreground hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100",
+				"before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-5 before:bg-linear-to-r before:from-transparent before:to-accent",
+				open ? "opacity-100" : "pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100",
+			)}
+		>
+			<EllipsisIcon aria-hidden="true" className="size-4" />
+		</button>
+	);
+}
 
 export function SidebarFolderRule({ depth, edge }: { depth: number; edge: "top" | "bottom" }) {
 	return <div aria-hidden="true" data-sidebar-folder-rule={edge} className={cn("pointer-events-none absolute right-0 z-10 border-b border-border/60", edge === "top" ? "top-0" : "bottom-0")} style={{ left: sidebarRuleInset(depth) }} />;
@@ -106,10 +137,13 @@ export function useSidebarDrop(organization: SourceOrganization | undefined, cha
 	return { dropTarget, dropProps, containerProps };
 }
 
-export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, onRename, onRenameDone, draggable, compact = false }: {
+export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, menuOpen = false, onMenuButton, onRename, onRenameDone, draggable, compact = false }: {
 	folder: SourceFolder; depth: number; open: boolean; dropActive: boolean; renaming: boolean; draggable: boolean; compact?: boolean;
 	onToggle: () => void;
+	/** The folder's menu: right-click opens it at the pointer, the "⋯" under itself. */
 	onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+	menuOpen?: boolean;
+	onMenuButton: (button: HTMLElement) => void;
 	onRename: (name: string) => Promise<unknown>;
 	onRenameDone: () => void;
 }) {
@@ -117,8 +151,8 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 	const Icon = open ? FolderOpenIcon : FolderIcon;
 	return (
 		<SourceDragRow kind="folder" id={folder.id} name={folder.name} enabled={draggable && !renaming}
-			data-testid={`sidebar-folder-row-${folder.id}`} data-drop-active={dropActive}
-			style={{ marginLeft: sidebarRowBox(depth).marginLeft }} className={cn("relative transition-colors", dropActive && "bg-accent/50")}>
+			data-testid={`sidebar-folder-row-${folder.id}`} data-drop-active={dropActive} data-menu-open={menuOpen ? "" : undefined}
+			style={{ marginLeft: sidebarRowBox(depth).marginLeft }} className={cn("group/row relative transition-colors", dropActive && "bg-accent/50")}>
 			{renaming ? (
 				<div className={cn("flex w-full items-center gap-1 pr-3", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")} style={{ paddingLeft: sidebarFolderBox(depth).paddingLeft }}>
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/70", open && "rotate-90")} />
@@ -127,15 +161,18 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 						onSave={async (name) => { if (name !== folder.name) await onRename(name); onRenameDone(); }} />
 				</div>
 			) : (
+				<>
 				<button type="button" data-testid={`sidebar-folder-${folder.id}`} aria-expanded={open}
 					aria-label={s.toggleFolder(open, folder.name)}
 					onClick={onToggle} onContextMenu={onContextMenu}
-					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
+					className={cn("flex w-full items-center gap-1 pr-3 text-left", SIDEBAR_ROW_HOVER, compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
 					style={{ paddingLeft: sidebarFolderBox(depth).paddingLeft }}>
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/70", open && "rotate-90")} />
 					<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 					<span className={cn("min-w-0 flex-1 truncate", sidebarNameFont(compact))}>{folder.name}</span>
 				</button>
+				<RowMenuButton name={folder.name} open={menuOpen} onOpen={onMenuButton} />
+				</>
 			)}
 		</SourceDragRow>
 	);

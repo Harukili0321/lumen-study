@@ -15,6 +15,7 @@ import { useModelCatalog } from "@/components/model-catalog";
 export { useModelCatalog } from "@/components/model-catalog";
 import { defaultOrderLevel, populateLevel } from "@/components/thinking-default";
 import { useModelPickerStrings } from "@/components/i18n/model-picker";
+import { serverText } from "@/components/i18n/server-text";
 
 /** provider:id → known contextWindow over the cached catalog, mirroring
  * the server's catalogContextLimits join. CLI aliases have no global
@@ -162,7 +163,7 @@ export function ModelControl({ chatId, onModelChange, plain = false }: {
 				});
 				if (!res.ok) {
 					const body = (await res.json().catch(() => ({}))) as { error?: string };
-					setError(body.error ?? t.rejected(res.status));
+					setError(body.error ? serverText(body.error) : t.rejected(res.status));
 					return;
 				}
 				// Server truth, never the request body (fix wave): a pick
@@ -197,7 +198,7 @@ export function ModelControl({ chatId, onModelChange, plain = false }: {
 				});
 				if (!res.ok) {
 					const body = (await res.json().catch(() => ({}))) as { error?: string };
-					setError(body.error ?? t.rejected(res.status));
+					setError(body.error ? serverText(body.error) : t.rejected(res.status));
 					return;
 				}
 				const stored = (await res.json().catch(() => null)) as { settings?: ChatSettings } | null;
