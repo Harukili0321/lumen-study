@@ -28,7 +28,7 @@ test("sumSteps: absent stays absent; unknown long-cache detail stays unknown", (
 test("callCost prices normalized fresh input directly, without subtracting caches again", () => {
 	const cost = callCost(call({ inputTokens: 100_000, outputTokens: 20_000, cacheReadTokens: 10_000 }), "openrouter:z-ai/glm-5.3-flash");
 	assert.ok(cost !== null);
-	assert.ok(Math.abs(cost - (0.0105 + 0.0002 + 0.0068)) < 1e-9);
+	assert.ok(Math.abs(cost - (0.0042 + 0.00041 + 0.00368)) < 1e-9);
 	assert.equal(callCost(call({ inputTokens: 10_000, outputTokens: 1_000, cacheReadTokens: 70_000 }), "openrouter:openai/gpt-6.1-sol"), 0.037);
 });
 
@@ -41,8 +41,8 @@ test("cache writes: precise short/one-hour costs and honest unknown historical s
 
 test("unknown model, absent or invalid required usage is null, never fake zero", () => {
 	assert.equal(callCost(call(), "not/a-model"), null);
-	assert.equal(callCost(call({ outputTokens: undefined }), "openai:gpt-5"), null);
-	for (const value of [-1, NaN, Infinity]) assert.equal(callCost(call({ inputTokens: value }), "openai:gpt-5"), null);
+	assert.equal(callCost(call({ outputTokens: undefined }), "openai:gpt-5.1"), null);
+	for (const value of [-1, NaN, Infinity]) assert.equal(callCost(call({ inputTokens: value }), "openai:gpt-5.1"), null);
 });
 
 test("turn/session costs sum calls and count unpriced separately", () => {
@@ -61,12 +61,12 @@ test("modelCosts: one row per billed model in first-use order, calls of every ki
 	const opus = callCost(step, "anthropic:claude-opus-5-5")!;
 	const glm = callCost(step, "openrouter:z-ai/glm-5.3-flash")!;
 	const fallback = callCost(step, "anthropic:claude-opus-5")!;
-	const plan = callCost(step, "openai:gpt-5")!;
+	const plan = callCost(step, "openai:gpt-5.1")!;
 	const totals = sessionCost({ turns: [
 		entry("t1", "claude-code:claude-opus-5-5"),
 		entry("check", "claude-code:claude-opus-5-5", "assistant-check"),
 		entry("t2", "openrouter:z-ai/glm-5.3-flash"),
-		entry("plan", "chatgpt:gpt-5"),
+		entry("plan", "chatgpt:gpt-5.1"),
 		// The same model through the API key, and a call a fallback model served.
 		entry("t3", "anthropic:claude-opus-5-5", undefined, [step, { ...step, model: "anthropic:claude-opus-5" }]),
 		entry("ping", "anthropic:claude-opus-5-5", "keep-warm"),
@@ -74,7 +74,7 @@ test("modelCosts: one row per billed model in first-use order, calls of every ki
 		entry("broken", "openrouter:z-ai/glm-5.3-flash", undefined, [call({ inputTokens: undefined })]),
 		entry("unknown", "missing:fixture"),
 	] });
-	assert.deepEqual(totals.modelCosts.map((row) => row.model), ["anthropic:claude-opus-5-5", "openrouter:z-ai/glm-5.3-flash", "chatgpt:gpt-5", "anthropic:claude-opus-5", "missing:fixture"]);
+	assert.deepEqual(totals.modelCosts.map((row) => row.model), ["anthropic:claude-opus-5-5", "openrouter:z-ai/glm-5.3-flash", "chatgpt:gpt-5.1", "anthropic:claude-opus-5", "missing:fixture"]);
 	const [opusRow, glmRow, planRow, fallbackRow, unknownRow] = totals.modelCosts;
 	assert.ok(Math.abs(opusRow!.cost! - 4 * opus) < 1e-12, "Claude Code and API-key calls of one model share a row");
 	assert.ok(Math.abs(glmRow!.cost! - glm) < 1e-12);
@@ -96,7 +96,7 @@ test("legacy flat-rate jobs remain priceable; missing usage stays absent", () =>
 test("appendTurnUsage: idempotent per turn; continuations survive saveMessages; list omits log", () => {
 	const record = chatStore.createChat("usage fixture");
 	try {
-		const entry: TurnUsage = { id: "turn_1", messageId: "msg_a", at: "x", model: "openai:gpt-5", steps: [call({ inputTokens: 100, outputTokens: 10, cacheWrite1hTokens: 0 })] };
+		const entry: TurnUsage = { id: "turn_1", messageId: "msg_a", at: "x", model: "openai:gpt-5.1", steps: [call({ inputTokens: 100, outputTokens: 10, cacheWrite1hTokens: 0 })] };
 		chatStore.appendTurnUsage(record.id, entry);
 		chatStore.appendTurnUsage(record.id, entry);
 		chatStore.appendTurnUsage(record.id, { ...entry, id: "turn_2" });
@@ -111,8 +111,8 @@ test("appendTurnUsage: idempotent per turn; continuations survive saveMessages; 
 const runEntry = (startedAt: number): ExtractionRunUsage => ({
 	startedAt, at: "2026-09-09T00:00:00Z", durationMs: 42_000,
 	stats: { nodes: 1, chains: 2 }, stages: {
-		extractor: { model: "openai:gpt-5", steps: [call({ inputTokens: 100, outputTokens: 10 })] },
-		auditor: { model: "openai:gpt-5", steps: [call({ inputTokens: 50, outputTokens: 5 })] },
+		extractor: { model: "openai:gpt-5.1", steps: [call({ inputTokens: 100, outputTokens: 10 })] },
+		auditor: { model: "openai:gpt-5.1", steps: [call({ inputTokens: 50, outputTokens: 5 })] },
 	},
 });
 

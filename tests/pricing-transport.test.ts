@@ -16,7 +16,7 @@ test("chat GET supplies derived Pi costs without persisting dollars or changing 
 	const record = chatStore.createChat("price projection fixture");
 	chatStore.saveMessages(record.id, [{ id: "fixture-input", role: "user", content: "synthetic", timestamp: 1 }]);
 	const step = { inputTokens: 10_000, outputTokens: 1_000, cacheReadTokens: 70_000, cacheWriteTokens: 0, cacheWrite1hTokens: 0, reasoningTokens: 500 };
-	for (const [id, model] of [["api", "openrouter:openai/gpt-6.1-sol"], ["plan", "chatgpt:gpt-5"], ["unknown", "missing:fixture"]]) {
+	for (const [id, model] of [["api", "openrouter:openai/gpt-6.1-sol"], ["plan", "chatgpt:gpt-5.1"], ["unknown", "missing:fixture"]]) {
 		chatStore.appendTurnUsage(record.id, { id: id!, model: model!, messageId: "fixture-input", at: "fixture", steps: [step] });
 	}
 	const file = path.join(scratch, "chats", `${record.id}.json`);
@@ -26,7 +26,7 @@ test("chat GET supplies derived Pi costs without persisting dollars or changing 
 	const body = await response.json();
 	assert.deepEqual(body.messages, chatStore.getChat(record.id)!.messages);
 	assert.deepEqual(body.pricing, sessionCost(chatStore.getChat(record.id)!));
-	const plan = callCost({ inputTokens: 10_000, outputTokens: 1_000, cacheReadTokens: 70_000, cacheWriteTokens: 0, cacheWrite1hTokens: 0 }, "chatgpt:gpt-5")!;
+	const plan = callCost({ inputTokens: 10_000, outputTokens: 1_000, cacheReadTokens: 70_000, cacheWriteTokens: 0, cacheWrite1hTokens: 0 }, "chatgpt:gpt-5.1")!;
 	assert.equal(plan, 0.03125, "a ChatGPT plan call is priced at the OpenAI API twin's rates");
 	assert.ok(Math.abs(body.pricing.cost - (0.037 + plan)) < 1e-12);
 	assert.equal(body.pricing.subscription, undefined, "no subscription counter is derived any more");

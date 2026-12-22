@@ -52,14 +52,14 @@ test("shared ChatGPT-only readiness admits without API keys; connection invalida
 
 test("plan plus unknown graph rows price the plan stage at API rates and keep the unknown stage disclosed without fabricating dollars", async () => {
  const step = { inputTokens: 100000, outputTokens: 20000, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 };
- const plan = { model: "chatgpt:gpt-5", steps: [step] };
+ const plan = { model: "chatgpt:gpt-5.1", steps: [step] };
  const unknown = { model: "unknown:missing", steps: [step] };
  const costs = graphCostSummary({ chats: [{ title: "Scratch", extractions: [{ startedAt: 1, at: "2026-10-24T00:00:00Z", durationMs: 1, stages: { extractor: plan, auditor: unknown } }, { startedAt: 2, at: "2026-10-24T00:00:00Z", durationMs: 1, stages: { extractor: unknown, auditor: plan } }] }], sources: [] });
  await mount(<GraphCostControl costs={costs} />);
  await act(async () => { document.querySelector("button")!.click(); });
  const recent = [...document.querySelectorAll(".border-t .shrink-0.tabular-nums")];
  assert.equal(recent.length, 2);
- const planDollars = callCost(step, "chatgpt:gpt-5");
+ const planDollars = callCost(step, "chatgpt:gpt-5.1");
  assert.ok(planDollars !== null && planDollars > 0, "a ChatGPT plan stage is priced at the API twin's rates");
  for (const row of recent) assert.equal(row.textContent, `$${planDollars.toFixed(3)}`, "each recent two-stage run counts only its priced plan stage; the unknown stage adds no dollars");
  assert.equal((document.body.textContent?.match(/\+1 unpriced/g) ?? []).length, 2, "both mixed stage rows retain their unknown suffix");
