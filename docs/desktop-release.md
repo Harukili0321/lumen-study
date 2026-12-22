@@ -6,7 +6,7 @@
 
 ## 平台与前置条件
 
-| 平台 | 是否随 tag 发布 | 安装包格式 | 应用内更新 |
+| 平台 | 是否随 Release 发布 | 安装包格式 | 应用内更新 |
 | --- | --- | --- | --- |
 | Windows, x64 | 是，在 `windows-2025` 上构建 | 未签名的向导式 NSIS 安装程序（可选「仅为当前用户安装」（默认）或「为所有用户安装」，并可选择安装目录） | NSIS |
 | macOS, Apple Silicon | 否：可在 `macos-26` 上手动演练构建，或在本地构建 | 未签名的 DMG + ZIP | 未签名构建不支持 |
@@ -67,14 +67,15 @@ npx electron-builder --linux --x64 --publish never # Linux
 
 [CI](../.github/workflows/ci.yml) 会在 Ubuntu 上运行类型检查、测试与 Lint，并在 macOS、Windows 和 Linux 上执行 standalone 与原生能力检查。其中 `macos-15` 任务不会编译发布用图标。
 
-[Desktop release](../.github/workflows/release.yml) 工作流包含两种运行模式：
+[Desktop release](../.github/workflows/release.yml) 工作流包含三种运行模式：
 
-- **手动触发（Manual dispatch）：** 为 Windows、macOS 和 Linux 构建未签名的演练安装包，作为工作流产物（artifacts）保留 7 天。不依赖任何密钥，也不会创建或发布 Release。macOS 签名与公证均处于关闭状态；这些产物并非正式发布用的安装程序。
-- **推送匹配的 `v<package.json version>` tag：** 依次执行门禁检查、单一草稿准备任务、Windows 打包与上传任务，以及只读的草稿校验。此模式不会为 macOS 或 Linux 执行构建。如果已存在已发布或匹配不唯一的 Release，准备阶段会直接失败；同一 ref 的并发运行会串行排队，而非取消正在进行的上传。**该工作流永远不会自动发布草稿。**
+- **手动触发，不勾选 `publish`（演练）：** 为 Windows、macOS 和 Linux 构建未签名的演练安装包，作为工作流产物（artifacts）保留 7 天。不依赖任何密钥，也不会创建或发布 Release。macOS 签名与公证均处于关闭状态；这些产物并非正式发布用的安装程序。
+- **从 `main` 手动触发，勾选 `publish`（直接发布）：** 以本次运行所在的提交发布 `v<package.json version>`，仅限 Windows。先执行门禁检查，再由草稿任务在该提交上创建（或复用）该版本的草稿，Windows 任务向其上传产物，校验任务核对草稿，最后由 **publish** 任务将其发布为最新 Release；发布时会在该提交上创建 tag。如果不是从 `main` 触发，或者该版本的 tag 或已发布的 Release 已经存在，运行会在构建之前停止，因此请先提升 `package.json` 中的版本号。可选参数：`title`（默认 `LumenStudy <version>`）和 `notes`（默认使用 GitHub 根据上次发布以来合并的 PR 生成的说明）。Actions 表单里的 notes 只有一行；说明较长时，请使用 `gh workflow run release.yml --ref main -f publish=true -f notes="$(cat notes.md)"`。
+- **推送匹配的 `v<package.json version>` tag：** 依次执行门禁检查、单一草稿准备任务、Windows 打包与上传任务，以及只读的草稿校验。此模式不会为 macOS 或 Linux 执行构建。如果已存在已发布或匹配不唯一的 Release，准备阶段会直接失败；同一 ref 的并发运行会串行排队，而非取消正在进行的上传。**由 tag 触发的运行永远不会发布草稿。**
 
 ### 草稿校验
 
-[`scripts/verify-release.ts`](../scripts/verify-release.ts) 会在 Windows 打包任务完成后运行。它要求能唯一匹配到一个 tag 为 `v<version>` 或纯 `<version>` 的草稿 Release；若匹配数为 0、超过 1 个，或匹配到已发布的 Release，均会校验失败。匹配到纯版本号时会发出警告，因为后续运行可能会把产物分散到不同的 tag 下。
+[`scripts/verify-release.ts`](../scripts/verify-release.ts) 会在 Windows 打包任务完成后运行，tag 发布和直接发布都会执行。它要求能唯一匹配到一个 tag 为 `v<version>` 或纯 `<version>` 的草稿 Release；若匹配数为 0、超过 1 个，或匹配到已发布的 Release，均会校验失败。匹配到纯版本号时会发出警告，因为后续运行可能会把产物分散到不同的 tag 下。
 
 草稿中必须包含**恰好 3 个已上传且非空的资产文件**（以下为 GitHub 资产文件名；打包器会将产品名中的空格替换为 `-`）：
 
@@ -90,9 +91,11 @@ npx electron-builder --linux --x64 --publish never # Linux
 
 ### 密钥与凭据
 
-发布工作流不需要配置任何仓库级 Secrets。草稿上传所需的受限 `GH_TOKEN` 由内置的 `GITHUB_TOKEN` 提供，且仅在 tag 推送触发的打包步骤中注入。切勿将密钥、证书、密码或包含环境机密的文件提交到仓库。
+发布工作流不需要配置任何仓库级 Secrets。草稿上传所需的受限 `GH_TOKEN` 由内置的 `GITHUB_TOKEN` 提供，且只有发布用的打包步骤会拿到它；草稿任务与 publish 任务通过 `actions/github-script` 使用同一个内置令牌。切勿将密钥、证书、密码或包含环境机密的文件提交到仓库。
 
 ## 发布操作手册
+
+如需从 `main` 一次完成发布：提升版本号（即第 2 步，但不推送 tag）并合并，然后从 `main` 启动 **Desktop release** 并勾选 `publish`（Actions → Desktop release → Run workflow，或执行 `gh workflow run release.yml --repo Harukili0321/lumen-study --ref main -f publish=true -f title="…"`）。运行结束后，按第 5 步确认公开的安装程序与更新源清单。如果在草稿创建之后失败，修复原因后重新运行即可，下一次运行会复用该草稿。以下步骤适用于 tag 发布，由仓库负责人手动发布草稿。
 
 1. 确定本次发布的范围与版本号，完成相关门禁检查和人工功能验收。如有需要，可先通过手动触发构建演练安装包。
 2. 更新 `package.json` 与锁文件中的版本号，确认 `main` 分支上的目标源码无误，然后推送经授权的对应 tag。
