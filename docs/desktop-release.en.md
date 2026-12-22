@@ -12,7 +12,7 @@ This is a maintainer reference. For installation and normal use, start with [Get
 | macOS, Apple Silicon | No: manual rehearsal on `macos-26`, or a local build | Unsigned DMG + ZIP | None for unsigned builds |
 | Linux, x64 | No: manual rehearsal on `ubuntu-24.04`, or a local build | AppImage + `.deb` | None while no Linux feed is published |
 
-Lumen Study publishes **Windows installers only**. The project has no Apple signing credentials, so macOS and Linux packages exist as rehearsal artifacts and local builds, not as release downloads.
+Lumen Study publishes **Windows installers only**. The project has no Apple signing credentials of its own, so macOS and Linux packages exist as rehearsal artifacts and local builds, not as release downloads.
 
 Windows may show SmartScreen/unknown-publisher warnings. AppImage is the primary Linux download; `.deb` updates may require an administrator password. Both use the same download/restart banner. Targets/signing are defined in [`electron-builder.yml`](../electron-builder.yml); CI/release uses **Node 26**.
 
@@ -25,16 +25,22 @@ The custom app bar remains on all platforms. macOS has left traffic lights/syste
 Build **on each target OS**. Next traces native binaries for its build machine; a macOS standalone tree is not a Windows/Linux payload.
 
 1. `npm ci`
-2. Run native renderer/browser-service tests in Electron's Node:
+2. `npm run plugins:setup` — install the dependencies of each plugin under `plugins/` and generate the plugin API types; `npm run build` needs them to build the core plugins, so run it first on a fresh checkout.
+3. Run native renderer/browser-service tests in Electron's Node:
    ```sh
    ELECTRON_RUN_AS_NODE=1 NODE_ENV=test npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
    ```
-   This environment-prefix syntax is for a POSIX shell; CI uses Bash on every OS.
-3. `npm run build`
-4. `node scripts/smoke-provider-runtime.mjs` — check the **fresh trace before curation**, including native provider initialization and fixture payloads, not real sign-in/generation.
-5. `node scripts/build-server.mjs` — copy static assets, validate prompt assets, refuse known data/credential leaks and external-module links whose target is gone, turn external-module links into a nested `node_modules` into real copies that carry their neighbouring packages, and remove only standalone-root old installers/development Electron.
-6. `node scripts/smoke-server.mjs --electron` — check renderer/demo dependencies, providers, gzip backpressure, and isolated standalone HTTP boot under Electron's Node.
-7. Package with Electron Builder using the appropriate local/release policy below.
+   This environment-prefix syntax is for a POSIX shell; CI uses Bash on every OS. In PowerShell, use the form below; its last line clears both variables so they do not affect later steps:
+   ```powershell
+   $env:ELECTRON_RUN_AS_NODE = '1'; $env:NODE_ENV = 'test'
+   npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
+   Remove-Item Env:ELECTRON_RUN_AS_NODE, Env:NODE_ENV
+   ```
+4. `npm run build`
+5. `node scripts/smoke-provider-runtime.mjs` — check the **fresh trace before curation**, including native provider initialization and fixture payloads, not real sign-in/generation.
+6. `node scripts/build-server.mjs` — copy static assets, validate prompt assets, refuse known data/credential leaks and external-module links whose target is gone, turn external-module links into a nested `node_modules` into real copies that carry their neighbouring packages, and remove only standalone-root old installers/development Electron.
+7. `node scripts/smoke-server.mjs --electron` — check renderer/demo dependencies, providers, gzip backpressure, and isolated standalone HTTP boot under Electron's Node.
+8. Package with Electron Builder using the appropriate local/release policy below.
 
 The shell/updater ships in `app.asar`; the server/native renderers ship unpacked as `extraResources`. Pi/PDF/canvas/resvg/Photon dynamic assets are explicitly traced in [`next.config.ts`](../next.config.ts). Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
 
@@ -44,7 +50,7 @@ The release workflow also checks providers from the **packaged** payload under h
 
 ### Local packages
 
-`npm run desktop:dist` is the local **signed macOS** path using the `LH_NOTARY` keychain profile and Xcode `DEVELOPER_DIR`. It clears `dist` and `.next/standalone`, builds, checks the fresh provider trace, curates, runs the server smoke under **host Node**, and packages. It does not itself run the Electron-Node/post-package gates or the tag-upload workflow.
+`npm run desktop:dist` is the local **signed macOS** path inherited from upstream LearnHarness. It needs a Developer ID certificate in the login keychain, the `LH_NOTARY` keychain profile and Xcode `DEVELOPER_DIR`, and `package.json` names upstream's Apple team ID. This project has none of these credentials, so use `desktop:dist:local` below for now; with credentials of your own, replace the team ID first. The command clears `dist` and `.next/standalone`, builds, checks the fresh provider trace, curates, runs the server smoke under **host Node**, and packages. It does not itself run the Electron-Node/post-package gates or the tag-upload workflow.
 
 `npm run desktop:dist:local` is the **unsigned macOS** path for machines without the maintainer's Apple credentials or full Xcode (Command Line Tools are enough). It runs the same build, trace check, curation and server smoke, then packages with [`electron-builder.local.cjs`](../electron-builder.local.cjs): ad-hoc signature, no hardened runtime or notarization, the flattened `build/icon.icns` instead of `build/icon.icon`, DMG only, and no update feed. Use Node 26:
 
@@ -54,7 +60,7 @@ PATH=/opt/homebrew/bin:$PATH npm run desktop:dist:local   # → dist/Lumen Study
 
 Because the app is not notarized, macOS blocks the first launch of a downloaded copy; a locally built copy opens normally. If Gatekeeper still refuses it, run `xattr -dr com.apple.quarantine /Applications/Lumen Study.app`. Local builds never auto-update.
 
-For Windows/Linux, perform steps 1–6 on that OS, then:
+For Windows/Linux, perform steps 1–7 on that OS, then:
 
 ```sh
 npx electron-builder --win --x64 --publish never    # Windows

@@ -12,7 +12,7 @@
 | macOS, Apple Silicon | 否：可在 `macos-26` 上手动演练构建，或在本地构建 | 未签名的 DMG + ZIP | 未签名构建不支持 |
 | Linux, x64 | 否：可在 `ubuntu-24.04` 上手动演练构建，或在本地构建 | AppImage + `.deb` | 尚未发布 Linux 更新源，暂不支持 |
 
-Lumen Study 目前**仅公开发布 Windows 安装包**。由于项目没有 Apple 代码签名凭据，macOS 和 Linux 安装包仅作为演练产物或本地构建存在，不作为正式 Release 下载提供。
+Lumen Study 目前**仅公开发布 Windows 安装包**。由于本项目没有自己的 Apple 代码签名凭据，macOS 和 Linux 安装包仅作为演练产物或本地构建存在，不作为正式 Release 下载提供。
 
 Windows 可能会弹出 SmartScreen 或「未知发布者」警告。Linux 端以 AppImage 为主要分发格式；`.deb` 更新可能需要管理员密码。两者共用同一套下载/重启提示横幅。构建目标与签名配置定义在 [`electron-builder.yml`](../electron-builder.yml)；CI 与发布流程均使用 **Node 26**。
 
@@ -25,16 +25,22 @@ macOS 图标编译需要 **macOS 26+ 与 Xcode 26+** 以处理 `build/icon.icon`
 必须**在各自的目标操作系统上**执行构建。Next.js 会按当前构建机架构追踪原生二进制文件，因此 macOS 上产出的 standalone 目录不能作为 Windows 或 Linux 的运行产物。
 
 1. `npm ci`
-2. 在 Electron 内置的 Node 环境中运行原生渲染器与浏览器服务测试：
+2. `npm run plugins:setup` — 安装 `plugins/` 下各插件自己的依赖并生成插件 API 类型；`npm run build` 构建核心插件时要用到，全新检出后必须先运行。
+3. 在 Electron 内置的 Node 环境中运行原生渲染器与浏览器服务测试：
    ```sh
    ELECTRON_RUN_AS_NODE=1 NODE_ENV=test npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
    ```
-   上述环境变量前缀语法适用于 POSIX Shell；CI 在所有操作系统上均使用 Bash 执行。
-3. `npm run build`
-4. `node scripts/smoke-provider-runtime.mjs` — 检查**裁剪（curation）前的原始追踪产物**，覆盖原生提供方初始化与 fixture 载荷（不涉及真实登录或模型生成）。
-5. `node scripts/build-server.mjs` — 复制静态资源、校验提示词资源、拦截已知的数据/凭据泄漏以及指向目标已丢失的外部模块链接、将指向嵌套 `node_modules` 的外部模块链接转为包含其相邻依赖包的真实副本，并仅移除 standalone 根目录下的旧安装包与开发用 Electron。
-6. `node scripts/smoke-server.mjs --electron` — 在 Electron 内置的 Node 下检查渲染器/演示助手依赖、模型提供方、gzip 背压以及独立 standalone HTTP 启动。
-7. 根据下文对应的本地或发布策略，使用 Electron Builder 打包。
+   上述环境变量前缀语法适用于 POSIX Shell；CI 在所有操作系统上均使用 Bash 执行。在 PowerShell 中请改用下面的写法，最后一行会清除这两个变量，以免影响后续步骤：
+   ```powershell
+   $env:ELECTRON_RUN_AS_NODE = '1'; $env:NODE_ENV = 'test'
+   npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
+   Remove-Item Env:ELECTRON_RUN_AS_NODE, Env:NODE_ENV
+   ```
+4. `npm run build`
+5. `node scripts/smoke-provider-runtime.mjs` — 检查**裁剪（curation）前的原始追踪产物**，覆盖原生提供方初始化与 fixture 载荷（不涉及真实登录或模型生成）。
+6. `node scripts/build-server.mjs` — 复制静态资源、校验提示词资源、拦截已知的数据/凭据泄漏以及指向目标已丢失的外部模块链接、将指向嵌套 `node_modules` 的外部模块链接转为包含其相邻依赖包的真实副本，并仅移除 standalone 根目录下的旧安装包与开发用 Electron。
+7. `node scripts/smoke-server.mjs --electron` — 在 Electron 内置的 Node 下检查渲染器/演示助手依赖、模型提供方、gzip 背压以及独立 standalone HTTP 启动。
+8. 根据下文对应的本地或发布策略，使用 Electron Builder 打包。
 
 桌面外壳与更新器打包在 `app.asar` 中；服务端与原生渲染器以解包形式放在 `extraResources` 里。Pi、PDF、canvas、resvg 与 Photon 的动态资源在 [`next.config.ts`](../next.config.ts) 中显式声明追踪。追踪排除规则务必保持精确、范围收窄：宽泛的 `dist/**` 或 `data/**` 规则可能误删依赖资源。裁剪阶段的校验守卫不能替代对改动后打包产物的人工检查。
 
@@ -44,7 +50,7 @@ macOS 图标编译需要 **macOS 26+ 与 Xcode 26+** 以处理 `build/icon.icon`
 
 ### 本地打包
 
-`npm run desktop:dist` 是本地**已签名 macOS** 构建路径，依赖 `LH_NOTARY` 钥匙串配置文件与 Xcode `DEVELOPER_DIR`。它会清空 `dist` 与 `.next/standalone`，随后依次执行构建、原始提供方追踪检查、产物裁剪、在**宿主机 Node** 下运行服务端冒烟测试以及打包。该命令本身不会运行 Electron-Node/打包后门禁检查，也不会执行 tag 上传流程。
+`npm run desktop:dist` 是从上游 LearnHarness 沿用的本地**已签名 macOS** 构建路径，依赖登录钥匙串中的 Developer ID 证书、`LH_NOTARY` 钥匙串配置文件与 Xcode `DEVELOPER_DIR`，并且 `package.json` 中写的是上游的 Apple 团队 ID。本项目没有这些凭据，目前请使用下面的 `desktop:dist:local`；日后有了自己的凭据，需要先换成自己的团队 ID。该命令会清空 `dist` 与 `.next/standalone`，随后依次执行构建、原始提供方追踪检查、产物裁剪、在**宿主机 Node** 下运行服务端冒烟测试以及打包。该命令本身不会运行 Electron-Node/打包后门禁检查，也不会执行 tag 上传流程。
 
 `npm run desktop:dist:local` 是面向没有维护者 Apple 凭据或完整版 Xcode（仅需 Command Line Tools）机器的**未签名 macOS** 构建路径。它会执行相同的构建、追踪检查、裁剪和服务端冒烟测试，随后使用 [`electron-builder.local.cjs`](../electron-builder.local.cjs) 打包：采用临时签名（ad-hoc signature）、关闭 Hardened Runtime 与公证（notarization）、使用扁平化的 `build/icon.icns` 替代 `build/icon.icon`、仅产出 DMG，且不包含更新源。请使用 Node 26 执行：
 
@@ -54,7 +60,7 @@ PATH=/opt/homebrew/bin:$PATH npm run desktop:dist:local   # → dist/Lumen Study
 
 由于应用未经过公证，macOS 会在首次启动下载下来的副本时加以拦截；本地直接构建的副本通常可以正常打开。如果 Gatekeeper 仍阻止启动，请运行 `xattr -dr com.apple.quarantine /Applications/Lumen Study.app`。本地构建不会自动更新。
 
-在 Windows 或 Linux 上，先在对应操作系统中完成上述第 1–6 步，然后执行：
+在 Windows 或 Linux 上，先在对应操作系统中完成上述第 1–7 步，然后执行：
 
 ```sh
 npx electron-builder --win --x64 --publish never    # Windows
