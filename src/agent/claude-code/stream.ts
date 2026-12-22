@@ -32,6 +32,7 @@ import { QUESTION_TOOLS } from "../../core/pending.ts";
 import { offerWorkerContinuation } from "../worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
 import { parseCliLine, type CliBlock, type CliEvent, type CliStopDetails, type CliUsage } from "./cli-events.ts";
+import { ConnectionWatch } from "./connection-watch.ts";
 import { ClaudeCodeError } from "./constants.ts";
 import { ContextWindowProbe } from "./context-window.ts";
 import { recordRateLimitInfo } from "./usage.ts";
@@ -194,6 +195,8 @@ class ClaudeTurn {
 		private readonly stream: AssistantMessageEventStream,
 		model: Model<Api>,
 		private readonly harnessToolNames: ReadonlySet<string>,
+		/** Told every CLI line while this turn is the one being answered. */
+		readonly connection: ConnectionWatch,
 	) {
 		this.output = createOutput(model);
 	}
@@ -332,6 +335,7 @@ class ClaudeTurn {
 		if (this.finished) return;
 
 		this.finished = true;
+		this.connection.close();
 		this.output.stopReason = reason;
 		this.output.errorMessage = message;
 		this.stream.push({ type: "error", reason, error: this.output });
@@ -478,6 +482,7 @@ class ClaudeTurn {
 		}
 
 		this.finished = true;
+		this.connection.close();
 		this.stream.push({ type: "done", reason: stopReason, message: this.output });
 		this.stream.end();
 	}
@@ -762,6 +767,7 @@ class ClaudeProcess implements LiveProcess {
 			recordRateLimitInfo((raw as { rate_limit_info?: unknown }).rate_limit_info);
 			return;
 		}
+		this.turn.connection.handle(raw);
 		const event = parseCliLine(line);
 		if (!event) return;
 		if (event.type === "init") {
@@ -915,7 +921,7 @@ export function createClaudeCodeStreamFunction(runClaude: RunClaude, replayEnds:
 	const owner = Symbol("claude-code stream owner");
 	return (model, context, options) => {
 		const stream = createAssistantMessageEventStream();
-		const turn = new ClaudeTurn(stream, model, new Set(getCurrentTools(context.messages).map((tool) => tool.name)));
+		const turn = new ClaudeTurn(stream, model, new Set(getCurrentTools(context.messages).map((tool) => tool.name)), new ConnectionWatch(options));
 
 		const env = toClaudeEnv();
 		// An existing child must not retain stale authentication/routing after env changes.

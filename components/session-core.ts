@@ -54,7 +54,7 @@ import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf } fro
 import { draftImage, imagesOf, type DraftImage } from "./pasted-images.ts";
 import { pluginQuestionOccurrenceKey, samePluginQuestionOccurrence, type PluginQuestionAnswerState, type PluginQuestionSnapshot, type PluginQuestionOccurrence } from "../src/core/index.ts";
 
-import type { PluginProblemSnapshot, PluginProblemSubmissionState } from "../src/core/index.ts";
+import type { ConnectionState, PluginProblemSnapshot, PluginProblemSubmissionState } from "../src/core/index.ts";
 
 /** What he had on a question when he paused it, plus whether he had opened it. */
 interface AsideStash { fingerprint: string; form: AsideFormStash; readingThinking?: string; opened: boolean }
@@ -292,6 +292,8 @@ export interface SessionState {
 	streamingMessageId: string | null;
 	/** Local submission with optional grading/processing, awaiting its POST response. */
 	evaluating: boolean;
+	/** The running turn's model connection while no reply arrives, else null. */
+	connection: ConnectionState | null;
 	reconciliation: "ready" | "syncing" | "failed";
 	pluginQuestionAvailability?: PluginQuestionAvailability;
 	/** `refusalLabel`: set when the failure is a classifier refusal — its category, or "refusal" when the
@@ -398,6 +400,7 @@ export class SessionModel {
 	private statusValue: SessionStatus = "ready";
 	/** Presentation only; never changes admission, persistence or turn ownership. */
 	private evaluationOwner: AbortController | null = null;
+	private connectionValue: ConnectionState | null = null;
 	/** Request/loop failures are transient; provider failures derive from messages. */
 	private errorValue: { message: string } | null = null;
 	/** Dismissing a banner must not authorize an automatic replacement turn. */
@@ -475,6 +478,7 @@ export class SessionModel {
 			status: this.statusValue,
 			streamingMessageId: live ? this.streamingMessageId : null,
 			evaluating: this.statusValue === "submitted" && this.evaluationOwner !== null && this.evaluationOwner === this.consumeAbort,
+			connection: live ? this.connectionValue : null,
 			reconciliation: this.reconciliationValue,
 			pluginQuestionAvailability: this.pluginQuestionAvailability,
 			pluginProblemAvailability: this.pluginProblemAvailability,
@@ -499,6 +503,7 @@ export class SessionModel {
 
 	private setStatus(status: SessionStatus): void {
 		if (status === "submitted") { this.liveFailureId = null; this.invalidateCanonicalReads(); }
+		if (status !== "streaming") this.connectionValue = null;
 		this.statusValue = status;
 		this.readyRef = status === "ready" && this.reconciliationValue === "ready";
 		this.onChange?.();
@@ -698,6 +703,11 @@ export class SessionModel {
 			// Loop-level failure (agent.continue threw outside the stream) —
 			// raw text (owner ruling, Wave D): the banner shows exactly this.
 			this.setError(String(event.errorText ?? "An error occurred."));
+			return false;
+		}
+		if (event.type === "connection") {
+			this.connectionValue = (event.state ?? null) as ConnectionState | null;
+			this.onChange?.();
 			return false;
 		}
 		const agent = event as unknown as AgentEvent;

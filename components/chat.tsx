@@ -413,7 +413,7 @@ export function Chat({
 	// (core/view.ts projectView); sends are ONE explicit input event each
 	// ({chatId, input} — the stash indirection died with the SDK), and the
 	// turn stream is the VERBATIM AgentEvent passthrough the server emits.
-	const { canonicalMessages, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, withdrawSteer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, askAboutQuestion, adoptAsideDraft, questionAssist, status, streamingMessageId, evaluating, error, stop, clearError, resumeStream, setReattachSettled } =
+	const { canonicalMessages, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, withdrawSteer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, askAboutQuestion, adoptAsideDraft, questionAssist, status, streamingMessageId, evaluating, connection, error, stop, clearError, resumeStream, setReattachSettled } =
 		useChatSession({ chatId, initialMessages, initialError, initiallyInFlight,
 			asksDuringQuestion: sessionKind === "auto" ? (history) => effectiveKindOf({ kind: "auto", messages: history }) === "teach" : sessionKind === "teach" });
 	// AUTO SESSIONS: everything below reads the EFFECTIVE kind — the kind of
@@ -2826,7 +2826,7 @@ ${draft}` : item.text);
 											    dispatches, settled checks, the turn-end ones included) fold into
 											    one summary row; prose, unsettled checks, a side entry or the
 											    teach divider break a run. */}
-											<ToolRunRows parts={m.parts} {...runContextOf(m, mi)} turnStartedAt={turnClock?.startedAt} stepTime={(id) => stepTimes.get(id)}
+											<ToolRunRows parts={m.parts} {...runContextOf(m, mi)} connection={connection} turnStartedAt={turnClock?.startedAt} stepTime={(id) => stepTimes.get(id)}
 												renderChecks={(pi) => renderChecks(checkPlaces.get(m.id)?.get(pi))}
 												rows={m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
@@ -2983,6 +2983,7 @@ ${draft}` : item.text);
 								<WorkingStatusLine
 									nativeMessages={nativeMessages}
 									clock={turnClock}
+									connection={connection}
 									activity={activityOf(messages.at(-1)?.role === "assistant" ? messages.at(-1)?.parts : undefined, evaluating)}
 								/>
 							)}

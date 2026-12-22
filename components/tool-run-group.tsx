@@ -3,7 +3,7 @@
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight } from "lucide-react";
-import { WorkingDots } from "@/components/working-status-line";
+import { ConnectionText, WorkingDots } from "@/components/working-status-line";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { JobsContext } from "@/components/jobs-context";
@@ -14,7 +14,7 @@ import { toolRunStrings } from "@/components/i18n/tool-runs";
 import { useAppLocale } from "@/components/app-locale";
 import { OUTLINE_OPEN_EVENT } from "@/components/session-outline";
 import { outlineKeysOf } from "@/components/session-outline-model";
-import type { LhViewPart } from "@/src/core";
+import type { ConnectionState, LhViewPart } from "@/src/core";
 import { displayOrder, formatElapsed, groupToolRuns, isRunningGroup, liveActionText, pluginCallDispatched, runDurationMs, runRoles, runSummary, stepsSuffix, VERDICT_COLORS, type RunCheck, type RunContext, type RunSummary } from "@/components/tool-run-groups";
 
 /** The time since `since` (ms), ticking each second. */
@@ -69,12 +69,14 @@ export interface RunRowCell {
  *  action in progress and the turn's time ("··· Reading notes.md 1m 12s"),
  *  like Claude's: it is then the one live row, on the same clock as the
  *  status line it stands in for, and still opens the rows. */
-export function ToolRunGroup({ summary, live, liveText: action, startedAt, durationMs, outlineKeys, children }: {
+export function ToolRunGroup({ summary, live, liveText: action, connection, startedAt, durationMs, outlineKeys, children }: {
 	summary: RunSummary;
 	/** The group is the turn's live tail. */
 	live: boolean;
 	/** The live header: the newest action in progress (liveActionText). */
 	liveText?: string;
+	/** The live header says this instead while no reply arrives. */
+	connection?: ConnectionState | null;
 	/** When the turn started (ms): the live timer counts from it. */
 	startedAt?: number;
 	/** The teacher's own time on the finished group. */
@@ -108,7 +110,8 @@ export function ToolRunGroup({ summary, live, liveText: action, startedAt, durat
 				{live ? <>
 					<WorkingDots />
 					{/* A slow, narrow shimmer (owner, 2026-12-05: the fast wide one was too strong). */}
-					<Shimmer duration={3} spread={0.4} className="min-w-0 truncate text-base">{liveText}</Shimmer>
+					{connection ? <ConnectionText state={connection} />
+						: <Shimmer duration={3} spread={0.4} className="min-w-0 truncate text-base">{liveText}</Shimmer>}
 					{startedAt !== undefined && <Elapsed since={startedAt} />}
 				</> : <>
 					<SummaryWords summary={summary} />
@@ -143,11 +146,13 @@ export function useRunContextBase(): Pick<RunContext, "reserved" | "customRender
  *  `rows` is chat.tsx's own rendering of each part, index-aligned with
  *  `parts`; `renderChecks` draws the teaching-assistant checks placed at a
  *  boundary (parts.length: the turn's end). */
-export function ToolRunRows({ parts, rows, live, turnStartedAt, stepTime, stepCarries, sideOnly, checksAt, renderChecks, malformed, laterQuestion }: {
+export function ToolRunRows({ parts, rows, live, connection, turnStartedAt, stepTime, stepCarries, sideOnly, checksAt, renderChecks, malformed, laterQuestion }: {
 	parts: readonly LhViewPart[];
 	rows: readonly ReactNode[];
 	/** This message is the turn still streaming. */
 	live: boolean;
+	/** The running turn's model connection while no reply arrives. */
+	connection?: ConnectionState | null;
 	/** When the turn started (ms): a running group's timer counts from it,
 	 *  the working status line's clock (owner, 2026-12-06). */
 	turnStartedAt?: number;
@@ -187,6 +192,7 @@ export function ToolRunRows({ parts, rows, live, turnStartedAt, stepTime, stepCa
 		return (
 			<ToolRunGroup key={`run-${row.indices[0]}`} live={running} summary={runSummary(row.indices.map(item), false, locale)}
 				liveText={running ? liveActionText(row.indices.map((index) => ({ ...item(index), index })), locale) : undefined}
+				connection={running ? connection : undefined}
 				durationMs={running || row.indices.some((index) => roles[index] === "asking") ? undefined : runDurationMs(parts, row.indices, (id) => stepTime?.(id)?.durationMs)}
 				startedAt={running ? turnStartedAt : undefined}
 				outlineKeys={outlineKeysOf(row.indices.flatMap((index) => parts[index] ?? []))}>

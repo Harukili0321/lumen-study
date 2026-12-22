@@ -62,6 +62,7 @@ export { readContentSpans, type ContentSpan } from "./content-reader.ts";
 // and the input-events contract — all
 // pure logic, browser-safe.
 export * from "./native-messages.ts";
+export type { ConnectionState, RetryReason } from "./connection-state.ts";
 export * from "./auto-mode.ts";
 export * from "./skills.ts";
 export { copyImmutableData } from "./immutable-data.ts";

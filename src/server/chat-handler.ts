@@ -833,12 +833,14 @@ export async function handleChatInput(
 		restoreAutomatic: (automaticIds, retainedIds) => restoreUncommittedAutomatic(chatId, constructed, automaticIds, retainedIds),
 	});
 	let pendingSideBudgetError: Error | undefined;
+	let reportConnection: AgentBuildOptions["onConnectionChange"];
 	const agentOpts: AgentBuildOptions = {
 		pluginContributions,
 		pluginAutoContributions,
 		engine,
 		callPurpose,
 		requestCycle,
+		onConnectionChange: (state) => reportConnection?.(state),
 		messages: asAgentMessages(agentMessages),
 		validateContext: (messages) => {
 			// This is the SDK's ACTUAL request, after both prepared references
@@ -1035,6 +1037,7 @@ export async function handleChatInput(
 		const handle = runPiTurn({
 			agent: constructed,
 			requestCycle,
+			bindConnection: (report) => { reportConnection = report; },
 			// The next-turn SDK hook covers internal calls. The steering poll
 			// supplies the same fresh cargo on the first/recovery call, with
 			// normal lifecycle events and no extra provider request.

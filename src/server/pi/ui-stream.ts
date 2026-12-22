@@ -1,4 +1,5 @@
 import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
+import type { ConnectionState } from "../../core/connection-state.ts";
 import { ToolCallIdUniquifier } from "./call-ids.ts";
 import type { ChatGPTRequestCycle } from "../../agent/chatgpt-request-cycle.ts";
 import { pluginQuestionLedgerFor } from "../../agent/plugin-question-tools.ts";
@@ -38,9 +39,12 @@ import { pluginQuestionLedgerFor } from "../../agent/plugin-question-tools.ts";
  *   only fires after the call cleared the boundary (an invalid call arrives
  *   as isError — never a clean end), so the dock's mount rule keys on it.
  * - App-level events beyond pi's taxonomy: the reattach terminal
- *   {"type":"turn-settled"} (served by turn-runs when no turn is running) and
+ *   {"type":"turn-settled"} (served by turn-runs when no turn is running),
  *   the loop-level {"type":"error","errorText"} (agent.continue() threw
- *   outside the event stream — mapped through the handler's masking policy).
+ *   outside the event stream — mapped through the handler's masking policy)
+ *   and {"type":"connection","state"} (the model connection went quiet or is
+ *   being retried; null once the reply arrives again). Only the latest
+ *   connection state is kept for a replay.
  * - Stream-level provider errors ride their message verbatim
  *   (message_end with stopReason "error" + errorMessage).
  *
@@ -67,10 +71,11 @@ import { pluginQuestionLedgerFor } from "../../agent/plugin-question-tools.ts";
  */
 
 /** The wire event: a pi AgentEvent (with our slim message_update — see the
- * WIRE DIET note above), or one of the two app events. */
+ * WIRE DIET note above), or one of the app events. */
 export type TurnWireEvent =
 	| AgentEvent
 	| { type: "message_update"; message: AgentMessage }
+	| { type: "connection"; state: ConnectionState | null }
 	| { type: "error"; errorText: string };
 
 export interface PiTurnSpec {
@@ -78,6 +83,8 @@ export interface PiTurnSpec {
 	 * an admission-recovery run. This hook never schedules a run itself. */
 	beforeCycle?: () => void;
 	requestCycle?: ChatGPTRequestCycle;
+	/** Receives the function that tells every view the connection's state. */
+	bindConnection?: (report: (state: ConnectionState | null) => void) => void;
 	/** The per-turn agent (stateless engine — built from the record). */
 	agent: Agent;
 	/** The handler's error-masking policy for LOOP-level failures (the
@@ -160,6 +167,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 	const coalesceKey = (event: TurnWireEvent): string | null => {
 		if (event.type === "message_update") return "message";
 		if (event.type === "tool_execution_update") return `tool:${event.toolCallId}`;
+		if (event.type === "connection") return "connection";
 		return null;
 	};
 
@@ -271,6 +279,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 		}
 	};
 	requestCycle?.bindRelease(handle);
+	spec.bindConnection?.((state) => send({ type: "connection", state }));
 	agent.subscribe((event) => {
 		if (!requestCycle?.hold(event)) handle(event);
 	});
