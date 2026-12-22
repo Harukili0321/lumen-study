@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { LhMessage } from "@/src/core";
+import type { ConnectionState, LhMessage } from "@/src/core";
 import { formatTokens } from "@/components/usage-format";
 import { estimateTextTokens } from "@/src/core";
 import { useSessionStrings } from "@/components/i18n/session";
+import { useAppLocale } from "@/components/app-locale";
+import { formatElapsed as formatLocalElapsed } from "@/components/tool-run-groups";
 
 /** What the teacher is doing right now, from the newest view part. The
  *  values are keys; the line shows them in the app's language. */
@@ -100,16 +102,36 @@ export function WorkingDots() {
 	);
 }
 
+/** What the live row says instead of the activity while no reply arrives
+ *  (user, 2026-12-23): how long it has been quiet, or that the request is
+ *  being sent again, with Claude Code's own count. */
+export function ConnectionText({ state }: { state: ConnectionState }) {
+	const str = useSessionStrings();
+	const locale = useAppLocale();
+	const [now, setNow] = useState(() => Date.now());
+	useEffect(() => {
+		const id = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(id);
+	}, []);
+	return (
+		<span data-testid="connection-state" className="min-w-0 truncate">
+			{state.kind === "quiet"
+				? str.connectionQuiet(formatLocalElapsed(now - state.since, locale))
+				: str.connectionRetrying(state.reason, state.attempt === undefined ? "" : `${state.attempt}/${state.maxRetries}`)}
+		</span>
+	);
+}
+
 /**
  * THE WORKING STATUS LINE (owner, 2026-12-06, Claude style): one line under
  * the transcript — clay "···", the time since the turn started, this turn's
  * output tokens (live while a step streams, see turnOutputTokens; hidden
- * until there is one), and what the teacher is doing. Replaces the old
- * THINKING… placeholder. While the turn's live tail is a running group, that
+ * until there is one), and what the teacher is doing, or what the connection
+ * is doing while no reply arrives. Replaces the old THINKING… placeholder. While the turn's live tail is a running group, that
  * group's header is the one live row and this line steps aside (chat.tsx);
  * both count on the same TurnClock.
  */
-export function WorkingStatusLine({ nativeMessages, clock, activity }: { nativeMessages: readonly LhMessage[]; clock: TurnClock; activity: WorkingActivity }) {
+export function WorkingStatusLine({ nativeMessages, clock, activity, connection }: { nativeMessages: readonly LhMessage[]; clock: TurnClock; activity: WorkingActivity; connection?: ConnectionState | null }) {
 	const str = useSessionStrings();
 	const label = str.activity[activity];
 	const [now, setNow] = useState(() => Date.now());
@@ -129,7 +151,7 @@ export function WorkingStatusLine({ nativeMessages, clock, activity }: { nativeM
 				</>
 			)}
 			<span aria-hidden="true">·</span>
-			<span>{label}</span>
+			{connection ? <ConnectionText state={connection} /> : <span>{label}</span>}
 		</div>
 	);
 }

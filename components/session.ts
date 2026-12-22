@@ -162,6 +162,7 @@ export function useChatSession({ chatId, initialMessages, initialError, initiall
 		status: state.status,
 		streamingMessageId: state.streamingMessageId,
 		evaluating: state.evaluating,
+		connection: state.connection,
 		error: state.error,
 		steerQueue: state.steerQueue,
 		send,

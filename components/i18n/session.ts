@@ -7,7 +7,7 @@
  * Only what the learner reads: nothing here is sent to the server or a model.
  */
 
-import type { AppLanguage, Phase3 } from "@/src/core";
+import type { AppLanguage, Phase3, RetryReason } from "@/src/core";
 import { useAppLocale } from "@/components/app-locale";
 import type { WorkingActivity } from "@/components/working-status-line";
 import type { AbortMode } from "@/components/abort-turn-dialog";
@@ -68,6 +68,10 @@ const en = {
 		"Running tools": "Running tools",
 		Evaluating: "Evaluating",
 	} as Record<WorkingActivity, string>,
+	/** The live row while no reply arrives (Claude Code only). */
+	connectionQuiet: (elapsed: string) => `Nothing received for ${elapsed}, the network may be unstable`,
+	connectionRetrying: (reason: RetryReason, count: string) =>
+		`${{ connection: "Connection lost", busy: "Claude is busy", request: "Request failed" }[reason]}, retrying${count && ` (${count})`}`,
 
 	// ── Why a send or an ask is held ────────────────────────────────────
 	compactingSession: "compacting session…",
@@ -175,6 +179,9 @@ const zh: SessionStrings = {
 		"Running tools": "运行工具中",
 		Evaluating: "评估中",
 	},
+	connectionQuiet: (elapsed) => `已经 ${elapsed}没有收到新内容，可能是网络不稳`,
+	connectionRetrying: (reason, count) =>
+		`${{ connection: "连接中断", busy: "Claude 服务繁忙", request: "请求失败" }[reason]}，正在重试${count && `（${count}）`}`,
 
 	compactingSession: "正在压缩会话…",
 	syncing: "正在同步…",

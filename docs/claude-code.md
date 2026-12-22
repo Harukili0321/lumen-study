@@ -81,6 +81,7 @@ Dollar costs are estimated at the **Anthropic API's rates for the same model**: 
 | Sign-in didn't finish | The browser callback failed or the CLI exited. Run `claude auth login` in a terminal, then **Check again**. |
 | Signed in but billed outside your plan | The warning names the method. Check `claude auth status` and the server's launch environment (for example `ANTHROPIC_API_KEY` or a third-party provider setting) outside Lumen Study. |
 | Meets minimum but requests fail | Check routing, model access, and quota externally. |
+| Reply says nothing was received, or that it is retrying | The live row shows this after 30 seconds without output, or when Claude Code reports a lost connection, a busy service, or a failed request. Claude Code retries by itself and the row clears once output resumes. If it gives up, the error appears with **Retry**; Lumen Study never resends on its own. Repeated drops usually point to the network or proxy. |
 | Model refused to complete the request | The provider declined the request. Lumen Study displays any refusal category and explanation supplied in the terminal stream; missing details leave the generic refusal message. |
 | MCP identity/admission error | Investigate installed-CLI compatibility; do not bypass the bridge's admission checks. |
 | Answer starts a new process | Expected after idle expiry, restart, or failed reuse validation. |

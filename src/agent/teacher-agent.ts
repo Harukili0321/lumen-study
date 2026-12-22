@@ -43,6 +43,7 @@ import { QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pen
 import type { PluginAgentKind, PluginToolContext } from "../core/plugins.ts";
 import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL } from "../core/native-messages.ts";
 import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
+import type { ReportConnection } from "./claude-code/connection-watch.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
 
@@ -181,6 +182,9 @@ export interface AgentBuildOptions {
 	engine?: PiEngine;
 	callPurpose?: { background: boolean };
 	requestCycle?: ChatGPTRequestCycle;
+	/** Hears when a model request goes quiet or is being retried, and null when
+	 *  its reply arrives again (Claude Code only, connection-watch.ts). */
+	onConnectionChange?: ReportConnection;
 	/** The initial transcript, as pi messages (the record IS agent state). */
 	messages?: AgentMessage[];
 	/** Money channel: one call per model request. */
@@ -382,6 +386,12 @@ function guardEmptyLengthStream(streamFn: StreamFunction): StreamFunction {
 	};
 }
 
+/** Every request carries the caller's connection listener. */
+function reportingConnection(streamFn: StreamFunction, onConnectionChange: ReportConnection | undefined): StreamFunction {
+	if (!onConnectionChange) return streamFn;
+	return (model, context, options) => streamFn(model, context, { ...options, onConnectionChange } as typeof options);
+}
+
 /** An auto agent's mode runtime: the turn's mode gate, the builtin
  *  registry for each mode (null = the auto base), and the plugin
  *  instructions for each mode, which baseAgentOptions fills and the load
@@ -504,7 +514,7 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			tools: initialTools,
 			messages: opts.messages ?? [],
 		},
-		streamFn: guardEmptyLengthStream(engine.streamFn),
+		streamFn: guardEmptyLengthStream(reportingConnection(engine.streamFn, opts.onConnectionChange)),
 		...(providerEvents ? { onProviderStreamEvent: providerEvents } : {}),
 		// Both policies share the SDK hook: preserve delivered-prose tracking
 		// and exact plugin occurrence binding rather than overwriting either.
