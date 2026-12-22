@@ -182,6 +182,8 @@ class ClaudeTurn {
 	private messageStart: { content: number; intents: number; stopReason: StopReason } = { content: 0, intents: 0, stopReason: "pending" };
 	private refusalDetails: CliStopDetails | undefined;
 	private messageOpen = false;
+	/** The open message is a reply that was not streamed (cli-events.ts wholeBlocks). */
+	private wholeReply = false;
 	private assistantRefused = false;
 	/** The current message called a harness tool by its bare name; the CLI rejects that call itself. */
 	skippedBareCall = false;
@@ -272,6 +274,7 @@ class ClaudeTurn {
 
 			case "messageStop":
 				this.messageOpen = false;
+				this.wholeReply = false;
 				// Tool intent is not execution admission. The process publishes only
 				// calls that actually reach the authenticated MCP bridge.
 				if (this.output.stopReason !== "toolUse") this.finish();
@@ -279,6 +282,19 @@ class ClaudeTurn {
 
 			case "messageAbandoned":
 				this.abandonMessage();
+				return;
+
+			case "wholeBlocks":
+				if (!this.messageOpen) {
+					this.handle({ type: "messageStart", usage: event.usage });
+					this.wholeReply = true;
+				}
+				for (const { block, input } of event.blocks) {
+					this.startBlock(0, block);
+					if (input !== undefined) this.handle({ type: "toolInputDelta", index: 0, partialJson: input });
+					this.stopBlock(0);
+				}
+				this.handle({ type: "messageDelta", stopReason: event.stopReason, usage: event.usage });
 				return;
 
 			case "assistantError":
@@ -299,12 +315,14 @@ class ClaudeTurn {
 				return;
 
 			case "resultSuccess":
-				// The turn is still open, so the CLI answered without streaming: its non-streaming fallback
-				// sends one whole assistant line that this parser does not read.
+				// The turn is still open, so the reply came in a form this parser does not read.
 				this.fail(NOT_STREAMED_MESSAGE, "error");
 				return;
 		}
 	}
+
+	/** A streamed message is open: whole assistant lines are copies of its blocks. */
+	get streaming(): boolean { return this.messageOpen && !this.wholeReply; }
 
 	get waitingForAdmission(): boolean { return !this.finished && this.output.stopReason === "toolUse"; }
 
@@ -512,6 +530,10 @@ async function removeTurnResources(bridge: ToolBridge, files: TurnFiles): Promis
 /** How long admission waits for the rest of a question batch (owner, 2026-12-06). */
 export const QUESTION_BATCH_WAIT_MS = 1500;
 
+/** A reply that was not streamed has no line that ends it, and its tool calls reach the bridge apart
+ *  from its lines. It counts as complete this long after the last of either, or at the CLI's next line. */
+const REPLY_SETTLE_MS = 500;
+
 /** When the CLI can't connect the tool bridge it still runs the turn, with no tools, and the model
  *  writes its tool calls as text (a verify turn on 2026-12-09: EBADF connecting to 127.0.0.1, 130 s of
  *  invented `<invoke>` markup). Its init line says so before the model is asked anything. Only a
@@ -542,6 +564,8 @@ class ClaudeProcess implements LiveProcess {
 	/** Waiting for the rest of a question batch (see flushAdmissions). */
 	private batchTimer: NodeJS.Timeout | undefined;
 	private batchWaitOver = false;
+	/** Waiting for the rest of a reply that was not streamed. */
+	private replyTimer: NodeJS.Timeout | undefined;
 	private admitted: PendingToolCall[] = [];
 	private readonly cancelledIds = new Set<string>();
 	private pendingError: string | undefined;
@@ -665,8 +689,9 @@ class ClaudeProcess implements LiveProcess {
 	/** Only authenticated MCP requests, never stdout intent alone, admit side effects. */
 	flushAdmissions(): void {
 		if (this.stopping || this.turn.finished) return;
-		if (this.turn.awaitingRetry && this.bridge.getPendingToolCalls().length > 0) {
-			this.fail("claude CLI called a tool from a response it did not stream");
+		if (this.turn.awaitingRetry) {
+			// The call overtook the lines of a reply that was not streamed.
+			if (this.bridge.getPendingToolCalls().length > 0 && !this.replyTimer) this.awaitReplyEnd();
 			return;
 		}
 		if (!this.sourceComplete) return;
@@ -741,6 +766,23 @@ class ClaudeProcess implements LiveProcess {
 		this.batchWaitOver = false;
 	}
 
+	private awaitReplyEnd(): void {
+		clearTimeout(this.replyTimer);
+		this.replyTimer = setTimeout(() => this.endReply(), REPLY_SETTLE_MS);
+		this.replyTimer.unref();
+	}
+
+	private endReply(): void {
+		clearTimeout(this.replyTimer);
+		this.replyTimer = undefined;
+		if (this.stopping || this.closed || this.turn.finished || this.turn.streaming) return;
+		if (this.turn.awaitingRetry) {
+			this.fail("claude CLI called a tool from a response it did not stream");
+			return;
+		}
+		this.handleTurnEvent({ type: "messageStop" });
+	}
+
 	private readonly abort = () => {
 		this.turn.fail(ABORT_MESSAGE, "aborted");
 		this.kill();
@@ -764,6 +806,12 @@ class ClaudeProcess implements LiveProcess {
 		}
 		const event = parseCliLine(line);
 		if (!event) return;
+		if (event.type === "wholeBlocks") {
+			if (this.turn.streaming) return;
+		} else if (this.replyTimer && !this.turn.awaitingRetry) {
+			this.endReply();
+			if (this.stopping) return;
+		}
 		if (event.type === "init") {
 			if (!bridgeReachable(event, this.bridge.allowedTools)) this.fail(ClaudeCodeError.ToolsUnreachable);
 			return;
@@ -780,11 +828,16 @@ class ClaudeProcess implements LiveProcess {
 			this.fail("claude CLI moved on while harness tool calls were waiting for results");
 			return;
 		}
-		if (event.type === "messageStart" && this.sourceComplete && this.sourceCalls.length > 0) {
+		if ((event.type === "messageStart" || event.type === "wholeBlocks") && this.sourceComplete && this.sourceCalls.length > 0) {
 			this.fail("claude CLI moved on without admitting its harness tool calls");
 			return;
 		}
 		if (event.type === "messageStart") this.contextProbe?.refresh();
+		this.handleTurnEvent(event);
+		if (event.type === "wholeBlocks" && !this.stopping) this.awaitReplyEnd();
+	}
+
+	private handleTurnEvent(event: CliEvent): void {
 		this.turn.handle(event);
 		if (this.turn.finished) { this.kill(); return; }
 		if (event.type === "messageStop" && this.turn.waitingForAdmission) {

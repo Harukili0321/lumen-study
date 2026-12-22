@@ -23,6 +23,9 @@ export type CliEvent =
 	| { type: "messageStop" }
 	/** The CLI gave up on a partial response; a retried message, an error or a non-streamed answer follows. */
 	| { type: "messageAbandoned" }
+	/** Part of a reply that was not streamed. The CLI falls back to one after a stream dies: a line per
+	 *  content block, each with the reply's final stop reason and usage, and no line that ends it. */
+	| { type: "wholeBlocks"; blocks: CliWholeBlock[]; stopReason: string; usage: CliUsage }
 	| { type: "assistantError"; error: string; text: string }
 	| { type: "assistantRefusal"; stopDetails?: CliStopDetails }
 	| { type: "resultError"; text: string }
@@ -30,6 +33,9 @@ export type CliEvent =
 	| { type: "toolResults"; ids: string[] }
 	/** The CLI's `system/init` line: each MCP server's connection status and, when given, the tools it will offer the model. */
 	| { type: "init"; mcpServers: CliMcpServer[]; tools?: string[] };
+
+/** A finished content block; a tool call carries its arguments as JSON. */
+export type CliWholeBlock = { block: CliBlock; input?: string };
 
 export type CliMcpServer = { name: string; status: string };
 
@@ -77,7 +83,9 @@ type RawCliLine = {
 	event?: RawStreamEvent;
 	error?: string | null;
 	message?: {
-		content?: { type: string; text?: string; tool_use_id?: string }[];
+		model?: string;
+		content?: (RawContentBlock & { tool_use_id?: string; input?: unknown })[];
+		usage?: RawUsage;
 		stop_reason?: string | null;
 		stop_details?: RawStopDetails | null;
 	};
@@ -212,6 +220,18 @@ function parseStreamEvent(event: RawStreamEvent): CliEvent | null {
 	}
 }
 
+/** Copies of streamed blocks are printed before the stop reason is known and carry null, so they are
+ *  not read here. Neither are messages the CLI writes itself. */
+function toWholeBlocks({ message }: RawCliLine): CliEvent | null {
+	if (!Array.isArray(message?.content) || typeof message.stop_reason !== "string" || message.model === "<synthetic>") return null;
+	const blocks = message.content.flatMap((raw): CliWholeBlock[] => {
+		const block = toBlock(raw);
+		if (!block) return [];
+		return [block.type === "toolUse" ? { block, input: JSON.stringify(raw.input ?? {}) } : { block }];
+	});
+	return { type: "wholeBlocks", blocks, stopReason: message.stop_reason, usage: toUsage(message.usage ?? {}) };
+}
+
 function getText(line: RawCliLine): string {
 	const blocks = Array.isArray(line.message?.content) ? line.message.content : [];
 	const texts = blocks.flatMap((block) => (block.type === "text" && block.text ? [block.text] : []));
@@ -248,7 +268,7 @@ export function parseCliLine(text: string): CliEvent | null {
 
 		case "assistant": {
 			if (typeof line.error === "string") return { type: "assistantError", error: line.error, text: getText(line) };
-			if (line.message?.stop_reason !== "refusal") return null;
+			if (line.message?.stop_reason !== "refusal") return toWholeBlocks(line);
 			const stopDetails = toStopDetails(line.message.stop_details);
 			return stopDetails ? { type: "assistantRefusal", stopDetails } : { type: "assistantRefusal" };
 		}
