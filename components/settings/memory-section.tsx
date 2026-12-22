@@ -18,6 +18,7 @@ import { ArrowUpIcon, CheckIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
 	MEMORY_CAPACITY_TOKENS_FLOOR,
+	MEMORY_PROFILE_DESCRIPTION,
 	MEMORY_PROFILE_ID,
 	MEMORY_UPDATE_CHUNK_TOKENS_FLOOR,
 	resolveSettings,
@@ -39,6 +40,7 @@ import { timeAgo } from "@/components/sidebar";
 import { formatTokens, formatUsd } from "@/components/usage-format";
 import { CommitInput, SettingsAdvanced, SettingsCard, SettingsGroup, SettingsMenuTrigger, SettingsRow, Toggle, type SettingsCommitResult } from "./controls.tsx";
 import { useSettingsStrings } from "./strings.ts";
+import { serverText } from "@/components/i18n/server-text";
 import { RoleModelRow } from "./agent-section.tsx";
 import { ComposerLock, INTAKE_LOCK_CLIENT_SEED, useIntakeLock, useQuickCheck } from "@/components/intake-lock";
 
@@ -120,7 +122,7 @@ export function MemorySection({
 		const body = (await res?.json().catch(() => null)) as (MemoryView & { error?: string }) | null;
 		if (projectRef.current !== projectId) return; // the project changed while loading
 		if (!res?.ok || !body) {
-			setLoadError(body?.error ?? s.memoryLoadError);
+			setLoadError(body?.error ? serverText(body.error) : s.memoryLoadError);
 			return;
 		}
 		setLoadError(null);
@@ -172,14 +174,14 @@ export function MemorySection({
 		const body = (await res?.json().catch(() => null)) as { results?: MemoryOpResult[]; memory?: MemoryView; error?: string } | null;
 		const current = projectRef.current === requested;
 		if (!res?.ok || !body?.results || !body.memory) {
-			if (current) setActionError(body?.error ?? s.memorySaveError);
+			if (current) setActionError(body?.error ? serverText(body.error) : s.memorySaveError);
 			return false;
 		}
 		const rejection = rejectionOf(body.results);
 		if (!current) return rejection === null;
 		setView(body.memory);
 		if (openIdRef.current) void loadTopic(openIdRef.current);
-		if (rejection) setActionError(rejection);
+		if (rejection) setActionError(serverText(rejection));
 		return rejection === null;
 	};
 
@@ -195,7 +197,7 @@ export function MemorySection({
 		const body = (await res?.json().catch(() => null)) as (MemoryView & { error?: string }) | null;
 		if (projectRef.current !== requested) return; // another project shows now
 		setConfirmClear(false);
-		if (!res?.ok || !body) { setActionError(body?.error ?? s.memoryClearError); return; }
+		if (!res?.ok || !body) { setActionError(body?.error ? serverText(body.error) : s.memoryClearError); return; }
 		setView(body);
 		setOpenId(null);
 		setTopic(null);
@@ -221,7 +223,7 @@ export function MemorySection({
 			// The model-readiness envelopes carry a machine code in `error`; say it plainly.
 			const message = res?.status === 503
 				? s.memoryManagerNotReady
-					: body?.error ?? s.memoryInstructError;
+					: body?.error ? serverText(body.error) : s.memoryInstructError;
 			setOutcome({ error: message });
 			return; // keep the text so it can be sent again
 		}
@@ -579,6 +581,8 @@ function TopicRow({
 }) {
 	const s = useSettingsStrings();
 	const isProfile = summary.id === MEMORY_PROFILE_ID;
+	const name = isProfile ? s.memoryProfileName : summary.name;
+	const description = isProfile && summary.description === MEMORY_PROFILE_DESCRIPTION ? s.memoryProfileDescription : summary.description;
 	const [editing, setEditing] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [adding, setAdding] = useState("");
@@ -603,9 +607,9 @@ function TopicRow({
 				className="lh-setting-row flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left"
 			>
 				<ChevronRightIcon aria-hidden="true" className={cn("lh-chevron size-3.5 shrink-0 text-muted-foreground", open && "rotate-90 text-(--lh-accent)")} />
-				<span className="w-44 shrink-0 truncate font-prose text-sm text-foreground">{summary.name}</span>
+				<span className="w-44 min-w-0 truncate font-prose text-sm text-foreground">{name}</span>
 				<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-					{summary.description}
+					{description}
 					{summary.entryCount > 0 ? ` · ${summary.entryCount}` : ""}
 				</span>
 				<span className="shrink-0 text-xs text-muted-foreground/70">{s.memoryUpdated(timeAgo(summary.updatedAt, undefined, s.locale))}</span>
@@ -688,7 +692,7 @@ function TopicRow({
 									value={adding}
 									onChange={(e) => setAdding(e.target.value)}
 									placeholder={s.memoryAddEntry}
-									aria-label={s.memoryAddEntryTo(summary.name)}
+									aria-label={s.memoryAddEntryTo(name)}
 									data-testid={`memory-entry-add-${summary.id}`}
 									className={field}
 								/>

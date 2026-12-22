@@ -297,7 +297,7 @@ function MetadataPopover({
 
 export function ThinkingCard({ data }: { data: PracticeThinkingData }) {
 	// The unified row (owner rounds, 2026-10-05): one style, one label —
-	// 50%-italic quote block on expand. Legacy records' commit flag is
+	// 50%-opacity quote block on expand. Legacy records' commit flag is
 	// deliberately unread (one lane now). A TRANSCRIPT row (owner round,
 	// 2026-10-07): full-width band + rail.
 	const t = useAnswerCardStrings();

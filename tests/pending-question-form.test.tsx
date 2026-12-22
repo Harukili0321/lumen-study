@@ -130,3 +130,55 @@ test("saving a unique live question preserves its mounted form and selection", a
 		assert.ok(host.querySelector('[role="radio"][aria-checked="true"]'));
 	} finally { await act(async () => root.unmount()); host.remove(); }
 });
+
+test("an option's displayed letter picks it like a click; typed text, modifiers, repeats and multi-select options keep their keys", async () => {
+	Object.assign(dom.window.HTMLElement.prototype, { scrollIntoView() {} });
+	const host = document.createElement("div"); document.body.append(host);
+	const root = createRoot(host);
+	const press = async (key: string, extra: Record<string, unknown> = {}, target: EventTarget = document.body) => {
+		const event = new window.Event("keydown", { bubbles: true, cancelable: true });
+		Object.assign(event, { key, code: "", ...extra });
+		await act(async () => { target.dispatchEvent(event); });
+		return event.defaultPrevented;
+	};
+	const picked = () => [...host.querySelectorAll<HTMLElement>('[role="radio"][aria-checked="true"], [role="checkbox"][aria-checked="true"]')].map((row) => row.dataset.kbdrow);
+	const options = ["Zero", "One", "Two"].map((label) => ({ label, value: label.toLowerCase() }));
+	const render = (input: Record<string, unknown>) => act(async () => root.render(<QuestionDock key={JSON.stringify(input)}
+		toolName="quiz" toolCallId="letters" input={{ question: "Which?", options, correctAnswer: "one", explanation: "One.", ...input } as unknown as QuizToolInput}
+		expanded onExpand={() => {}} onSubmit={() => {}} dictationClaim={false} />));
+	try {
+		await render({});
+		const letters = [...host.querySelectorAll<HTMLElement>("[data-option-letter]")].map((mark) => mark.dataset.optionLetter);
+		assert.deepEqual(letters, ["A", "B", "C"]);
+		assert.equal(await press("b"), true);
+		assert.deepEqual(picked(), ["1"]);
+		assert.equal(await press("C"), true, "Caps Lock or Shift is the same letter");
+		assert.deepEqual(picked(), ["2"]);
+		assert.equal(await press("ArrowUp"), true, "the walk goes on from the picked row");
+		assert.equal(await press(" "), true);
+		assert.deepEqual(picked(), ["1"]);
+		await act(async () => { host.querySelector<HTMLButtonElement>('[data-kbdrow="2"]')!.click(); });
+		assert.deepEqual(picked(), ["2"]);
+		assert.equal(await press("ArrowUp"), true, "a click takes the walk along: no second row stays highlighted");
+		assert.equal(await press(" "), true);
+		assert.deepEqual(picked(), ["1"]);
+		assert.equal(await press("ф", { code: "KeyA" }), true, "a layout without Latin letters: the key's place");
+		assert.deepEqual(picked(), ["0"]);
+		assert.equal(await press("d"), false, "no option has that letter");
+		assert.equal(await press("b", { ctrlKey: true }), false);
+		assert.equal(await press("b", { metaKey: true }), false);
+		assert.equal(await press("b", { altKey: true }), false);
+		assert.equal(await press("b", { repeat: true }), true);
+		const thinking = host.querySelector('[data-testid="thinking-field"] [data-file-path-input]')!;
+		Object.defineProperty(thinking, "isContentEditable", { value: true }); // absent in linkedom
+		assert.equal(await press("b", {}, thinking), false, "typing stays typing");
+		const askBox = document.createElement("div"); askBox.dataset.testid = "question-ask-box"; host.append(askBox);
+		assert.equal(await press("b", {}, askBox), false, "the ask box's keys are its own");
+		assert.deepEqual(picked(), ["0"]);
+
+		await render({ multiSelect: true, correctAnswer: ["one", "two"] });
+		assert.equal(host.querySelectorAll("[data-option-letter]").length, 0, "select-all options show no letters");
+		assert.equal(await press("a"), false);
+		assert.deepEqual(picked(), []);
+	} finally { await act(async () => root.unmount()); host.remove(); }
+});

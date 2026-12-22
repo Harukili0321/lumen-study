@@ -11,6 +11,7 @@ import type { CloseOutcome } from "@/components/interaction-layers";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status";
 import { AntigravityInstallationStatus } from "./antigravity-status";
 import { currentSettingsStrings, useSettingsStrings } from "./strings";
+import { serverText } from "@/components/i18n/server-text";
 
 export const COPILOT_POLICY_NOTICE = "Pi's native Copilot sign-in may enable additional models whose policy is not yet configured. Models explicitly disabled by policy are not enabled. Organization restrictions still apply.";
 export const SUBSCRIPTION_BACKGROUND_HINT = "Allow Lumen Study helper agents and automatic follow-ups to use this connection.";
@@ -102,7 +103,7 @@ export function NativeSubscriptionUIProvider({ children }: { children: React.Rea
 				</div>
 				{!status.available && <p className="mt-3 text-xs text-muted-foreground">{s.subDesktopOnly}</p>}
 				{view === "connection" && interaction && <div className="mt-3 space-y-3 text-xs" data-testid="subscription-login-interaction">
-					{interaction.progress && <p role="status" className="text-muted-foreground">{interaction.progress}</p>}
+					{interaction.progress && <p role="status" className="text-muted-foreground">{serverText(interaction.progress, s.locale)}</p>}
 					{interaction.userCode && <p>{s.subDeviceCode}<code className="select-text font-mono">{interaction.userCode}</code></p>}
 					{interaction.browser && <Button variant="outline" size="sm" disabled={busy} onClick={() => bridge && void bridge.open(dialog, interaction.attemptId, interaction.browser!.id).catch(() => setError(s.subBrowserFailed))}>{s.subOpenBrowser}</Button>}
 					{prompt && <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (bridge) void bridge.respond(dialog, interaction.attemptId, prompt.id, promptValue).catch(() => setError(controlError())); }}>
@@ -112,7 +113,7 @@ export function NativeSubscriptionUIProvider({ children }: { children: React.Rea
 					</form>}
 				</div>}
 			</>}
-			{(error || status.error) && <p role="alert" className="mt-3 text-xs text-error">{error || status.error}</p>}
+			{(error || status.error) && <p role="alert" className="mt-3 text-xs text-error">{serverText(error || status.error!, s.locale)}</p>}
 			<ConnectionFooter testid="subscription-connection-footer" leading={!confirm && management && status.connectionId && !status.pending && <Button variant="ghost" size="sm" className="cursor-pointer text-error hover:bg-error/10 hover:text-error" disabled={busy || !!operation} onClick={() => setConfirm(true)}>{s.subDisconnect}</Button>}>
 				{!confirm && management && status.connectionId && status.available && !status.connected && !!status.error && !status.pending && <>
 					{status.error && <Button variant="outline" size="sm" disabled={busy || !!operation} onClick={() => bridge && void control(() => bridge.retry(dialog))}>{s.retry}</Button>}
@@ -131,7 +132,7 @@ export function NativeSubscriptionConnection({ providerId, labelClassName }: { p
 	const status = ui.statuses.find((s) => s.providerId === providerId) ?? emptySubscriptionStatus(providerId);
 	return <div className="flex flex-col gap-2" data-testid={`${providerId}-connection`}>
 		<ConnectionRow label={descriptor.label} labelClassName={labelClassName} action={status.connectionId ? s.subManage : s.subConnect} actionVariant={status.connectionId ? "ghost" : "outline"} disabled={ui.busy || !status.available || ui.statuses.some((s) => s.pending)} onAction={() => ui.open(providerId)} />
-		{status.error && <p role="alert" className="text-xs text-error">{status.error}</p>}
+		{status.error && <p role="alert" className="text-xs text-error">{serverText(status.error)}</p>}
 	</div>;
 }
 export function SubscriptionConnections({ setup = false }: { setup?: boolean }) {

@@ -100,6 +100,7 @@ export function QuestionSetHeldView({ state, card, last, othersReady, busy, chec
 				)}
 				<Button
 					type="button"
+					data-lh-primary=""
 					data-testid="question-set-primary"
 					disabled={busy || (last && !othersReady)}
 					onClick={onPrimary}

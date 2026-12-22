@@ -2,8 +2,9 @@
 
 import { ChevronRight } from "lucide-react";
 import { batchCalls, batchResults, type ArtifactPartProps } from "@/src/core";
-import { toolRowWords } from "@/components/tool-row-words";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
+import { useToolRunStrings } from "@/components/i18n/tool-runs";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 
 /**
  * The batch call's row (agent/tools/batch.ts): one collapsed line, "Ran 3
@@ -22,22 +23,23 @@ interface BatchPart {
 
 export function BatchCallCard({ part }: ArtifactPartProps) {
 	const p = part as BatchPart;
+	const t = useTranscriptCardStrings();
 	const failed = p.state === "output-error" || typeof p.errorText === "string";
 	const done = p.state === "output-available";
 	const results = batchResults(p.output);
-	const { verb, target } = toolRowWords("batch", p.input, !failed && !done);
+	const { verb, target } = useToolRunStrings().rowWords("batch", p.input, !failed && !done);
 	const rows = results.length > 0
 		? results.map((item) => ({
 			type: `tool-${item.tool}`,
 			state: item.ok ? "output-available" : "output-error",
 			input: item.input,
-			...(item.ok ? { output: item.output } : { errorText: item.errorText ?? "The tool call failed." }),
+			...(item.ok ? { output: item.output } : { errorText: item.errorText ?? t.callFailed }),
 		}))
 		: batchCalls(p.input).map((call) => ({
 			type: `tool-${call.tool}`,
 			state: failed ? "output-error" : "input-available",
 			input: call.input ?? {},
-			...(failed ? { errorText: p.errorText ?? "The tool call failed." } : {}),
+			...(failed ? { errorText: p.errorText ?? t.callFailed } : {}),
 		}));
 	return (
 		<details data-testid="batch-call-card" className="group/batch my-1 w-full max-w-2xl select-none">

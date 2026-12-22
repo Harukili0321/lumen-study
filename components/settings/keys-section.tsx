@@ -47,6 +47,7 @@ import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
+import { serverText } from "@/components/i18n/server-text";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -100,7 +101,7 @@ async function runKeyTest(body: KeyTestBody): Promise<KeyTestOutcome> {
 	if (result?.ok === true && typeof result.model === "string" && typeof result.ms === "number") {
 		return { ok: true, text: strings.keyTestOk(result.model, (result.ms / 1000).toFixed(1)) };
 	}
-	return { ok: false, text: strings.keyTestFailed(typeof result?.error === "string" ? result.error : `HTTP ${res.status}`) };
+	return { ok: false, text: strings.keyTestFailed(typeof result?.error === "string" ? serverText(result.error) : `HTTP ${res.status}`) };
 }
 
 /** One Test button's state: running, then the last outcome until cleared. */
@@ -219,12 +220,13 @@ export function providerKeyLabel(id: string, providers: readonly ProviderKeyInfo
 }
 
 /** The minimal status line, e.g. "…ab12 · 64 chars" (" · env" marks an
- *  environment-owned value — the row itself is read-only then). Pure. */
-export function keyStatusLine(status: AuthKeyStatus): string {
+ *  environment-owned value — the row itself is read-only then; `env`: that
+ *  word in the app's language). Pure. */
+export function keyStatusLine(status: AuthKeyStatus, env = "env"): string {
 	if (!status.present || !status.masked) return "not set";
 	const tail = status.masked.replace(/ \((\d+) chars\)$/, "");
 	const chars = status.masked.match(/\((\d+) chars\)$/)?.[1] ?? "?";
-	return `${tail} · ${chars}${status.source === "env" ? " · env" : ""}`;
+	return `${tail} · ${chars}${status.source === "env" ? ` · ${env}` : ""}`;
 }
 
 /** One table row: label left, tiny docs link + status right. Writable
@@ -402,7 +404,7 @@ function KeyTableRow({
 						</a>
 					)}
 					<span data-testid={`${testid}-status`} className="font-mono text-[11px] text-muted-foreground">
-						{status.present && status.masked ? keyStatusLine(status) : s.keyNotSet}
+						{status.present && status.masked ? keyStatusLine(status, s.keyFromEnv) : s.keyNotSet}
 					</span>
 				</span>
 			</button>
@@ -568,7 +570,7 @@ export function KeysSection({
 		if (!res) return currentSettingsStrings().keysSaveUnconfirmed;
 		if (!res.ok) {
 			const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-			return typeof body?.error === "string" ? body.error : currentSettingsStrings().keysSaveFailed(res.status);
+			return typeof body?.error === "string" ? serverText(body.error) : currentSettingsStrings().keysSaveFailed(res.status);
 		}
 		await reload();
 		// The cross-surface keys signal (zero-keys wave): the zero-keys pill,
@@ -588,7 +590,7 @@ export function KeysSection({
 			if (body?.code === "no-credential") return strings.openCodeImportNone;
 			if (body?.code === "not-found") return strings.openCodeImportNotFound;
 			if (body?.code === "failed") return strings.openCodeImportFailed;
-			return typeof body?.error === "string" ? body.error : strings.keysSaveFailed(res.status);
+			return typeof body?.error === "string" ? serverText(body.error) : strings.keysSaveFailed(res.status);
 		}
 		await reload();
 		notifySettingsSaved("keys");
@@ -600,7 +602,7 @@ export function KeysSection({
 		if (!res) return currentSettingsStrings().keysDeleteUnconfirmed;
 		if (!res.ok) {
 			const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-			return typeof body?.error === "string" ? body.error : currentSettingsStrings().keysDeleteFailed(res.status);
+			return typeof body?.error === "string" ? serverText(body.error) : currentSettingsStrings().keysDeleteFailed(res.status);
 		}
 		await reload();
 		notifySettingsSaved("keys");
@@ -611,7 +613,7 @@ export function KeysSection({
 	 *  deleteKey: fire, re-read, broadcast so the catalog narrows everywhere. */
 	async function disconnectCustom(revision: string): Promise<string | null> {
 		const res = await fetch("/api/custom-provider", { method: "DELETE", headers: { "content-type": "application/json", "if-match": revision }, body: JSON.stringify({}) }).catch(() => null);
-		if (!res?.ok) return res ? ((await res.json().catch(() => ({}))).error ?? currentSettingsStrings().keysDisconnectFailed) : currentSettingsStrings().keysDisconnectOffline;
+		if (!res?.ok) return res ? serverText((await res.json().catch(() => ({}))).error ?? currentSettingsStrings().keysDisconnectFailed) : currentSettingsStrings().keysDisconnectOffline;
 		discardCustomEditor();
 		await reload();
 		notifySettingsSaved("keys");
@@ -706,7 +708,7 @@ export function KeysSection({
 				)}
 				{providers !== undefined && (
 					<AddProviderRow
-						addable={custom?.baseUrl ? addable : [...addable, CUSTOM_PROVIDER_INFO]}
+						addable={custom?.baseUrl ? addable : [...addable, { ...CUSTOM_PROVIDER_INFO, label: s.customEndpoint }]}
 						onPick={(p) => {
 							setAddError(null);
 							if (p.id === CUSTOM_PROVIDER.id) {
@@ -1059,7 +1061,7 @@ function CustomEndpointEditor({
 		}).catch(() => null);
 		if (!res || !res.ok) {
 			const b = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-			setPinsError(res ? (b?.error ?? currentSettingsStrings().keysSaveFailed(res.status)) : currentSettingsStrings().keysSaveOffline);
+			setPinsError(res ? (b?.error ? serverText(b.error) : currentSettingsStrings().keysSaveFailed(res.status)) : currentSettingsStrings().keysSaveOffline);
 			setPinsBusy(false);
 			return;
 		}
@@ -1084,7 +1086,7 @@ function CustomEndpointEditor({
 		}).catch(() => null);
 		if (!res || !res.ok) {
 			const b = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-			setError(res ? (b?.error ?? currentSettingsStrings().keysConnectFailed(res.status)) : currentSettingsStrings().keysConnectOffline);
+			setError(res ? (b?.error ? serverText(b.error) : currentSettingsStrings().keysConnectFailed(res.status)) : currentSettingsStrings().keysConnectOffline);
 			setBusy(false);
 			return;
 		}

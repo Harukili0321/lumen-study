@@ -27,6 +27,7 @@ import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useMistakesStrings, type MistakesStrings } from "@/components/i18n/mistakes";
+import { serverText } from "@/components/i18n/server-text";
 import { correctAnswerText, makeMistakeFlashcards, mistakePicks, mistakePracticePrompt, myAnswerText } from "@/components/mistakes-actions";
 
 /**
@@ -179,7 +180,7 @@ function useMistakeActions(projectId: string, t: MistakesStrings, adopt: (view: 
 			const { made, had } = await makeMistakeFlashcards(mistakes, t);
 			setNotice({ tone: "info", text: t.flashcardsDone(made, had), flashcardsLink: true });
 		} catch (error) {
-			setNotice({ tone: "error", text: t.flashcardsFailed(error instanceof Error ? error.message : String(error)) });
+			setNotice({ tone: "error", text: t.flashcardsFailed(serverText(error instanceof Error ? error.message : String(error))) });
 		} finally { setBusy(null); }
 	};
 	const master = async (mistake: Mistake, mastered: boolean) => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import "katex/dist/katex.min.css";
 import "./globals.css";
@@ -14,6 +15,7 @@ import { ProfileProvider } from "@/components/profile";
 import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { ProjectProvider } from "@/components/project-context";
+import { appLanguageOf } from "@/src/core";
 import { listProjects, readThemeBoot } from "@/src/server";
 
 // Code = JetBrains Mono; Source Sans 3 stays the base stylesheet's
@@ -38,12 +40,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// prerendered route (settings) would bake the BUILD machine's record.
 	await connection();
 	const { appearance, theme, vars, language, profile } = readThemeBoot();
+	// No language chosen: the one the browser asks for, so the first frame is
+	// already in it.
+	const requested = appLanguageOf((await headers()).get("accept-language"));
 	// The project the app last showed, server-rendered like the theme: the
 	// sidebar's first frame already names the right one.
 	const projects = listProjects();
 	return (
 		<html
-			lang={language === "zh" ? "zh-CN" : "en"}
+			lang={(language ?? requested) === "zh" ? "zh-CN" : "en"}
 			className={`${theme.mode} lh-style-claude ${ui.variable} ${prose.variable} ${claudeSans.variable} ${claudeSerif.variable}`}
 			style={vars as React.CSSProperties}
 			suppressHydrationWarning
@@ -51,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<body className="min-h-dvh antialiased">
 			{/* The notification channel rides OUTSIDE everything: sidebar, dock,
 				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
-			<AppLocaleProvider initialLanguage={language}>
+			<AppLocaleProvider initialLanguage={language} requestedLanguage={requested}>
 			<ServerEventsProvider>
 				<ProfileProvider initial={profile}>
 				<PluginsProvider>
@@ -67,9 +72,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				</PluginsProvider>
 				</ProfileProvider>
 			</ServerEventsProvider>
-			</AppLocaleProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
+			</AppLocaleProvider>
 		</body>
 		</html>
 	);

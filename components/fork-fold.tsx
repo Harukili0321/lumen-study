@@ -20,6 +20,8 @@ import { BrailleSpinner } from "./braille-spinner";
 import { Textarea } from "./ui/textarea";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { useDictationStrings } from "./i18n/dictation";
+import { useServerText } from "./i18n/server-text";
 import { useSideThreadStrings } from "./i18n/side-thread";
 import { usePdfReaderStrings } from "./i18n/pdf-reader";
 import type { ForkLive, SidePassage } from "./use-forks";
@@ -32,7 +34,7 @@ export interface ForkDictation {
 function Passage({ text, chatId, sourceMessageId, selector, citation: savedCitation }: { text: string; chatId?: string; sourceMessageId?: string; selector?: Omit<TextSelector, "text">; citation?: TutorCitation }) {
 	const actions = useContext(CitationActionsContext);
 	const t = useSideThreadStrings();
-	const quote = <blockquote className="line-clamp-3 border-l-2 border-border pl-2 text-xs italic text-muted-foreground">{text}</blockquote>;
+	const quote = <blockquote className="line-clamp-3 border-l-2 border-border pl-2 text-xs text-muted-foreground">{text}</blockquote>;
 	if (!actions?.openSource || (!savedCitation && (!chatId || !sourceMessageId))) return quote;
 	const citation: TutorCitation = savedCitation ?? { version: 1, chatId: chatId!, messageId: sourceMessageId!, text,
 		...(selector ?? { start: 0, end: text.length, prefix: "", suffix: "" }) };
@@ -76,6 +78,8 @@ export function ForkInput({ placeholder, answering = false, autoFocus = false, p
 }) {
 	const controller = useOptionalInteractionLayers();
 	const t = useSideThreadStrings();
+	const { error: dictationError } = useDictationStrings();
+	const said = useServerText();
 	const [text, setText] = useState(draft);
 	const textRef = useRef(text);
 	const writer = useRef(onDraftChange); writer.current = onDraftChange;
@@ -103,7 +107,7 @@ export function ForkInput({ placeholder, answering = false, autoFocus = false, p
 			}
 		}}>
 			{passage && <Passage text={passage.text} chatId={chatId} sourceMessageId={passage.sourceMessageId} selector={passage.selector} />}
-			{(error || dictation?.error) && <p role="alert" className="font-ui text-xs text-destructive">{error ?? dictation?.error}</p>}
+			{(error || dictation?.error) && <p role="alert" className="font-ui text-xs text-destructive">{error ? said(error) : dictationError(dictation!.error!)}</p>}
 			<div className="flex items-end gap-1.5">
 				<div className="relative min-w-0 flex-1 rounded-[10px] border bg-card focus-within:border-primary/50">
 					<Textarea ref={inputRef} aria-label={t.sideQuestion} data-testid="fork-input-text" rows={1}
@@ -118,14 +122,14 @@ export function ForkInput({ placeholder, answering = false, autoFocus = false, p
 						{dictation.phase === "recording" && <InputMeter levelRef={dictation.levelRef} />}
 						<button type="button" data-testid="side-dictation-toggle"
 							aria-label={dictation.active ? t.stopDictation : t.startDictation} aria-pressed={dictation.active}
-							title={dictation.error ?? (dictation.active ? t.stopDictation : t.dictate)}
+							title={dictation.error ? dictationError(dictation.error) : (dictation.active ? t.stopDictation : t.dictate)}
 							disabled={dictation.blocked || dictation.phase === "stopping"} onClick={dictation.toggle}
 							className={`flex size-7 items-center justify-center rounded-md transition-colors disabled:opacity-40 ${dictation.active ? "bg-error/15 text-error" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
 							<Mic aria-hidden="true" className="size-3.5" />
 						</button>
 					</div>}
 				</div>
-				<button type="button" data-testid="fork-send" aria-label={answering ? t.stopAnswer : t.send}
+				<button type="button" data-testid="fork-send" aria-label={answering ? t.stopAnswer : t.send} data-lh-primary={answering ? undefined : "send"}
 					disabled={!answering && !text.trim() && !dictation?.active} onClick={answering ? onStop : () => void submit()}
 					className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] transition-colors ${answering ? "bg-secondary text-foreground hover:bg-accent" : "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40"}`}>
 					{answering ? <Square aria-hidden="true" className="size-4" /> : <CornerDownLeft aria-hidden="true" className="size-5" />}
@@ -148,6 +152,7 @@ export function ForkConversation({ thread, live, onRetry }: {
 }) {
 	const t = useSideThreadStrings();
 	const pdfT = usePdfReaderStrings();
+	const said = useServerText();
 	const answering = live?.answering === true;
 	return <>
 		{thread?.messages.map((message) => (
@@ -157,13 +162,13 @@ export function ForkConversation({ thread, live, onRetry }: {
 				{message.role === "user" ? <p className="whitespace-pre-wrap font-medium">{message.text}</p> : <MessageResponse>{message.text}</MessageResponse>}
 				{message.imagesOmitted && <span data-testid="side-images-omitted" className="font-ui text-xs text-muted-foreground">{pdfT.imagesOmitted}</span>}
 				{message.stopped && <span className="font-ui text-xs text-muted-foreground">{t.stopped}</span>}
-				{message.error && <span role="alert" className="text-xs text-destructive">{message.error}</span>}
+				{message.error && <span role="alert" className="text-xs text-destructive">{said(message.error)}</span>}
 			</div>
 		))}
 		{answering && <div data-testid="side-streaming-answer" className="text-sm">
 			{live!.text ? <MessageResponse isAnimating>{live!.text}</MessageResponse> : <BrailleSpinner label={t.answering} />}
 		</div>}
-		{live?.error && <p role="alert" className="text-xs text-destructive">{live.error}</p>}
+		{live?.error && <p role="alert" className="text-xs text-destructive">{said(live.error)}</p>}
 		{thread && forkOwesAnswer(thread, live) && <button type="button" data-testid="fork-retry" onClick={onRetry}
 			className="self-start font-ui text-xs text-muted-foreground hover:text-foreground">{t.retryAnswer}</button>}
 	</>;

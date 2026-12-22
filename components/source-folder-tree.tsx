@@ -9,6 +9,7 @@ import { chainRow } from "./chain-navigation";
 import { SESSION_DRAG_TYPE, sourceDragPayload } from "./session-drag";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeSeparator, treeBranchLayout, treeRowLayout } from "./tree-presentation";
 import { useChainTableStrings } from "@/components/i18n/chain-table";
+import { useServerText } from "@/components/i18n/server-text";
 
 export type OrganizationChange = (action: OrganizationAction) => Promise<string | void>;
 export const SOURCE_DRAG_TYPE = "application/x-lumen-study-source";
@@ -72,6 +73,7 @@ export function EditableSourceName({ name, onSave, onCancel, initiallyEditing = 
 	name: string; onSave: (name: string) => Promise<unknown>; onCancel?: () => void; initiallyEditing?: boolean; muted?: boolean; inputClassName?: string;
 }) {
 	const t = useChainTableStrings();
+	const said = useServerText();
 	const [editing, setEditing] = useState(initiallyEditing);
 	const [draft, setDraft] = useState(name);
 	const [failure, setFailure] = useState("");
@@ -101,7 +103,7 @@ export function EditableSourceName({ name, onSave, onCancel, initiallyEditing = 
 			}} onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }} />
 			: <button type="button" className={`block max-w-full truncate rounded-sm text-left text-sm font-medium leading-5 transition-colors hover:bg-accent${muted ? " text-muted-foreground/60" : ""}`} title={t.rename}
 				onClick={() => { cancelled.current = false; setDraft(name); setEditing(true); }}>{name}</button>}
-		{failure && <span role="alert" className="block text-xs text-error">{failure}</span>}
+		{failure && <span role="alert" className="block text-xs text-error">{said(failure)}</span>}
 	</span>;
 }
 

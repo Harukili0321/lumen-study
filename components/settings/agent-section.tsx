@@ -86,6 +86,7 @@ import { settingsStrings, useSettingsStrings, type SettingsStrings } from "./str
 import { ModelMenuList, ThinkingMenuList } from "./model-menu";
 import { ChatGPTBackgroundAccess } from "./chatgpt-connection";
 import { NativeSubscriptionBackgroundAccess } from "./subscription-connections";
+import { serverText } from "@/components/i18n/server-text";
 
 /** The owner's final toggleable-tool list (confirm with the user before
  *  changing — the Teacher stream settled this 2026-09-19). */
@@ -804,7 +805,7 @@ export function AgentSection({
 							    span holding BOTH triggers of the open menu. */}
 							<span
 								ref={thisMenuOpen ? menuAnchorRef : undefined}
-								className={`relative flex items-center gap-2 ${advancedModels ? "shrink-0" : ""}`}
+								className={`relative flex max-w-full flex-wrap items-center gap-2 ${advancedModels ? "shrink-0" : ""}`}
 							>
 								{slot !== "strong" && <><ChatGPTBackgroundAccess provider={coord?.provider} /><NativeSubscriptionBackgroundAccess provider={coord?.provider} /></>}
 								<MenuTrigger
@@ -1017,7 +1018,7 @@ export function AgentSection({
 					return (
 						<SettingsRow
 							label={s.webSearch}
-							hint={search?.reason ?? undefined}
+							hint={search?.reason ? serverText(search.reason, s.locale) : undefined}
 							testid="search-engine-row"
 							dimmed={!anyKey}
 						>

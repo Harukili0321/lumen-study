@@ -7,6 +7,7 @@ import { Toggle } from "./controls";
 import { settingsStrings, useSettingsStrings, type SettingsStrings } from "./strings";
 import { SubscriptionRow } from "./subscription-row";
 import { OnlineDot, RefreshIcon, UsageMeters, usageResetLabel, windowHasReset } from "./usage-meters";
+import { serverText } from "@/components/i18n/server-text";
 
 export function claudeCodeStatusLabel(status: ClaudeCodeStatus | null, s: SettingsStrings = settingsStrings("en"), bare = false): string {
 	switch (status?.state) {
@@ -181,7 +182,7 @@ function ClaudeCodeSignIn({ check }: { check: number }) {
 			const response = await fetch(AUTH_URL, { method: "POST", cache: "no-store", signal: controller.signal,
 				headers: { ...AUTH_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ op }) });
 			const body: unknown = await response.json();
-			if (!response.ok) throw new Error(serverMessage(body, s.ccAuthFailed));
+			if (!response.ok) throw new Error(serverText(serverMessage(body, s.ccAuthFailed)));
 			if (!isAuthStatus(body)) throw new Error(s.ccAuthFailed);
 			if (!controller.signal.aborted) { setAuth(body); setReading(false); setConfirmSignOut(false); }
 		} catch (cause) {

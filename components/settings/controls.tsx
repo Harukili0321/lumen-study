@@ -154,7 +154,9 @@ export function SettingsAdvanced({
 }
 
 /** One label + one control. Label left (with optional muted hint), control
- *  right — the settings row shape. */
+ *  right — the settings row shape. A control that would leave the label less
+ *  than 7rem moves under it: Chinese breaks between any two characters, so a
+ *  squeezed label would stand on end, one character a line. */
 export function SettingsRow({
 	label,
 	hint,
@@ -171,8 +173,8 @@ export function SettingsRow({
 	dimmed?: boolean;
 }) {
 	return (
-		<div data-testid={testid} data-setting-row="" className={cn("lh-setting-row flex items-center justify-between gap-4 px-4 py-3", dimmed && "opacity-40")}>
-			<span className="min-w-0">
+		<div data-testid={testid} data-setting-row="" className={cn("lh-setting-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3", dimmed && "opacity-40")}>
+			<span className="min-w-0 flex-1 basis-28">
 				<span className="block font-prose text-sm text-foreground">{label}</span>
 				{hint && <span className="mt-0.5 block font-prose text-[12.5px] leading-snug text-muted-foreground">{hint}</span>}
 			</span>

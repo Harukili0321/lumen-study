@@ -22,6 +22,7 @@ import { SessionStarter } from "@/components/start-session";
 import { flashcardsCall } from "@/components/mistakes-actions";
 import { cn } from "@/lib/utils";
 import { useGraphStrings } from "@/components/i18n/graph";
+import { serverText } from "@/components/i18n/server-text";
 
 /**
  * THE GRAPH BY MASTERY (finals-week plan #5): each idea colored by how well
@@ -195,7 +196,7 @@ export function GraphNodeActions({ node, projectId, mastery }: {
 			const plan = await flashcardsCall("preflight", { propositionIds: [node.id] }) as { id: string; estimatedTokens: number; modelLabel: string };
 			setCards({ phase: "quote", preflightId: plan.id, text: t.cardsQuote(plan.modelLabel, plan.estimatedTokens) });
 		} catch (error) {
-			setCards({ phase: "done", text: t.cardsFailed(error instanceof Error ? error.message : String(error)), error: true });
+			setCards({ phase: "done", text: t.cardsFailed(serverText(error instanceof Error ? error.message : String(error))), error: true });
 		}
 	};
 	const generate = async (preflightId: string) => {
@@ -204,7 +205,7 @@ export function GraphNodeActions({ node, projectId, mastery }: {
 			await flashcardsCall("start-generation", { preflightId, requestId: crypto.randomUUID() });
 			setCards({ phase: "done", text: t.cardsStarted });
 		} catch (error) {
-			setCards({ phase: "done", text: t.cardsFailed(error instanceof Error ? error.message : String(error)), error: true });
+			setCards({ phase: "done", text: t.cardsFailed(serverText(error instanceof Error ? error.message : String(error))), error: true });
 		}
 	};
 	const button = "flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50";

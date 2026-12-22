@@ -11,6 +11,7 @@ import type { AppLanguage, Phase3, RetryReason } from "@/src/core";
 import { useAppLocale } from "@/components/app-locale";
 import type { WorkingActivity } from "@/components/working-status-line";
 import type { AbortMode } from "@/components/abort-turn-dialog";
+import type { TurnErrorKind } from "@/components/turn-error";
 
 const en = {
 	// The top bar's reading width switch (finals-week plan #4).
@@ -44,8 +45,16 @@ const en = {
 	answerOrDiscardFirst: "Answer or discard the remaining question first.",
 	compactingContext: "Compacting context",
 	compactingContextShimmer: "COMPACTING CONTEXT…",
-	/** Followed by the error itself. */
-	somethingWentWrong: "Something went wrong: ",
+	/** The headline of a failed turn, by what went wrong (components/turn-error.ts). */
+	turnError: {
+		key: "The model provider rejected the key.",
+		quota: "This account is out of credit or quota.",
+		rate: "Too many requests right now. Wait a moment, then retry.",
+		server: "The model provider is having trouble.",
+		network: "The connection failed.",
+		busy: "A turn is already running. Try again in a moment.",
+		other: "Something went wrong.",
+	} as Record<TurnErrorKind, string>,
 	retry: "Retry",
 	contextCompacted: "Context compacted",
 	historyCompacted: "History compacted",
@@ -158,7 +167,15 @@ const zh: SessionStrings = {
 	answerOrDiscardFirst: "请先回答或放弃剩下的题目。",
 	compactingContext: "正在压缩上下文",
 	compactingContextShimmer: "正在压缩上下文…",
-	somethingWentWrong: "出错了：",
+	turnError: {
+		key: "模型服务没有接受这个密钥。",
+		quota: "这个账号的余额或额度用完了。",
+		rate: "请求太频繁，稍等片刻再重试。",
+		server: "模型服务暂时出错了。",
+		network: "连接失败。",
+		busy: "上一轮还在进行，请稍后再试。",
+		other: "出错了。",
+	},
 	retry: "重试",
 	contextCompacted: "上下文已压缩",
 	historyCompacted: "历史已压缩",

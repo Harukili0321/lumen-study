@@ -18,7 +18,7 @@ async function signed(client: string, nonce: string, subject = "scratch-user", o
 	return new SignJWT({ nonce, email: "dummy@example.invalid", ...overrides }).setProtectedHeader({ alg: "RS256", kid: "scratch-key" }).setIssuer("https://auth.openai.com").setSubject(subject).setAudience(client).setIssuedAt().setExpirationTime("1h").sign(privateKey);
 }
 function deferred<T = void>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { resolve, promise }; }
-function fixture(options: { state?: any; expires?: number; timeoutMs?: number; token?: (form: URLSearchParams, url: URL) => Promise<Response>; write?: (next: any) => Promise<void>; read?: () => void; change?: (push: any) => void; provider?: (target: string, init: RequestInit) => Promise<Response | undefined> } = {}) {
+function fixture(options: { state?: any; expires?: number; timeoutMs?: number; language?: "en" | "zh"; token?: (form: URLSearchParams, url: URL) => Promise<Response>; write?: (next: any) => Promise<void>; read?: () => void; change?: (push: any) => void; provider?: (target: string, init: RequestInit) => Promise<Response | undefined> } = {}) {
 	let saved = structuredClone(options.state ?? initial());
 	let url!: URL;
 	let writeCount = 0;
@@ -28,6 +28,7 @@ function fixture(options: { state?: any; expires?: number; timeoutMs?: number; t
 		store: { async read() { options.read?.(); return structuredClone(saved); }, async write(next: any) { writeCount++; await options.write?.(next); saved = structuredClone(next); } },
 		openExternal: async (value: string) => { url = new URL(value); },
 		timeoutMs: options.timeoutMs ?? 5000,
+		...(options.language ? { language: () => options.language! } : {}),
 		onChange: (push: any) => { options.change?.(push); if (!push.status.pending) changed.resolve(); },
 		fetch: async (target: string, init: RequestInit = {}) => {
 			const form = init.body instanceof URLSearchParams ? init.body : undefined;
@@ -95,6 +96,23 @@ test("PKCE/state/nonce/host identity and exact ephemeral 127.0.0.1 callback; no 
 		await f.service.consent(false);
 		await assert.rejects(f.service.lease(true), /background/);
 	} finally { f.service.close(); }
+});
+
+test("the browser tab answers in the app's language", async () => {
+	for (const [language, unverified, done] of [
+		["en", "Sign-in could not be verified.", "Return to Lumen Study to view the sign-in result. You may close this tab."],
+		["zh", "无法核实这次登录。", "请回到 Lumen Study 查看登录结果。可以关闭这个标签页。"],
+	] as const) {
+		const f = fixture({ language });
+		try {
+			await f.service.login();
+			assert.equal(await (await f.callback({ state: "wrong" })).text(), unverified);
+			const response = await f.callback();
+			assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8");
+			assert.equal(await response.text(), done);
+			await f.changed.promise;
+		} finally { f.service.close(); }
+	}
 });
 
 test("returning sign-in reuses issued client/host and fresh PKCE; rejects account/client mismatch without replacing active credentials", async () => {

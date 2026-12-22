@@ -36,7 +36,7 @@ function appWindow() {
 	const app = Object.assign(new EventEmitter(), {
 		isPackaged: true, name: "LearnHarness", setName() {},
 		getPath: () => "/fixture/user-data", setPath() {},
-		requestSingleInstanceLock: () => false, quit() {}, whenReady: async () => {},
+		requestSingleInstanceLock: () => false, quit() {}, whenReady: async () => {}, getLocale: () => "en-US",
 	});
 	const electron = {
 		app, BrowserWindow: FakeWindow,

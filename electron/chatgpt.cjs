@@ -17,6 +17,11 @@ const JWKS = `${ISSUER}/.well-known/jwks.json`;
 const USAGE = "https://chatgpt.com/backend-api/wham/usage";
 const SCOPES = ["openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
 const REVOCATION_WARNING = "Account disconnected locally. Remote revocation could not be confirmed.";
+/** What the browser tab says once the sign-in returns to this computer. */
+const CALLBACK_TEXT = {
+	en: { done: "Return to Lumen Study to view the sign-in result. You may close this tab.", unverified: "Sign-in could not be verified." },
+	zh: { done: "请回到 Lumen Study 查看登录结果。可以关闭这个标签页。", unverified: "无法核实这次登录。" },
+};
 const random = () => crypto.randomBytes(32).toString("base64url");
 const fail = (code) => Object.assign(new Error(code), { code });
 const TRANSIENT_TRANSPORT_CODES = new Set([
@@ -102,7 +107,7 @@ function allowedAuthEndpoint(value) {
 	} catch { return false; }
 }
 
-function createChatGPT({ store, openExternal, fetch: request = globalThis.fetch, onChange = () => {}, timeoutMs = 180000 }) {
+function createChatGPT({ store, openExternal, fetch: request = globalThis.fetch, language = () => "en", onChange = () => {}, timeoutMs = 180000 }) {
 	let state;
 	let init;
 	let queue = Promise.resolve();
@@ -309,10 +314,12 @@ function createChatGPT({ store, openExternal, fetch: request = globalThis.fetch,
 				res.setHeader("Referrer-Policy", "no-referrer");
 				if (req.method !== "GET" || callback.origin !== new URL(redirectUri).origin || callback.pathname !== "/auth/callback" || req.headers.host !== new URL(redirectUri).host || consumed) { res.writeHead(404).end(); return; }
 				const params = callback.searchParams;
+				const text = CALLBACK_TEXT[language()] ?? CALLBACK_TEXT.en;
+				const plain = { "content-type": "text/plain; charset=utf-8" };
 				// Reject duplicate parameters and unsolicited callbacks without consuming a valid pending attempt.
-				if (["state", "code", "client_id", "error"].some((key) => params.getAll(key).length > 1) || params.get("state") !== expectedState) { res.writeHead(400).end("Sign-in could not be verified."); return; }
+				if (["state", "code", "client_id", "error"].some((key) => params.getAll(key).length > 1) || params.get("state") !== expectedState) { res.writeHead(400, plain).end(text.unverified); return; }
 				consumed = true;
-				res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("Return to Lumen Study to view the sign-in result. You may close this tab.");
+				res.writeHead(200, plain).end(text.done);
 				cleanup();
 				try {
 					if (params.has("error")) throw fail(params.get("error") === "access_denied" ? "cancelled" : "identity");

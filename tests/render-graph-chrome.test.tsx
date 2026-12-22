@@ -8,13 +8,15 @@
  * (effects never fire), so these pins exercise the component directly.
  */
 
-import React from "react";
+import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
+import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { GraphChromeRow, GraphView, NodeCardText, observeNodeCardPosition } from "../components/graph-view.tsx";
 import type { GraphRenderSettings } from "../components/graph-canvas.ts";
@@ -76,6 +78,36 @@ describe("GraphChromeRow — the empty-graph ruling (owner, 2026-09-25)", () => 
 			createElement(GraphChromeRow, { ...PROPS, isEmpty: false, query: "zzz", noMatch: false }),
 		);
 		assert.ok(!quiet.includes("No matching nodes."));
+	});
+
+	it("a search says how many nodes it found; Enter asks for them, Shift+Enter for the ones before", async () => {
+		const row = (matches: number, onShowMatches?: (step: 1 | -1) => void) => createElement(GraphChromeRow, { ...PROPS, isEmpty: false, query: "key", matches, onShowMatches });
+		assert.ok(!renderToStaticMarkup(row(0)).includes("graph-match-count"), "nothing found has its own note");
+		const html = renderToStaticMarkup(row(3));
+		assert.match(html, /<span aria-hidden="true">3 ↵<\/span><span class="sr-only">3 matching nodes\. Press Enter to see them\.<\/span>/);
+		assert.match(renderToStaticMarkup(row(1)), /1 matching node\. Press Enter to see it\./);
+
+		const { window, document } = parseHTML("<html><body><div id='root'></div></body></html>");
+		const globals = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+		const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+		Object.assign(globalThis, globals);
+		const root = createRoot(document.getElementById("root")!);
+		const steps: number[] = [];
+		const press = async (matches: number, init: Record<string, unknown>) => {
+			await act(async () => root.render(createElement(InteractionLayersProvider, null, row(matches, (step) => steps.push(step)))));
+			await act(async () => { document.querySelector('input[aria-label="Search nodes"]')!.dispatchEvent(Object.assign(new window.Event("keydown", { bubbles: true, cancelable: true }), init)); });
+		};
+		try {
+			await press(3, { key: "Enter" });
+			await press(3, { key: "Enter", shiftKey: true });
+			await press(3, { key: "Enter", isComposing: true });
+			await press(3, { key: "a" });
+			await press(0, { key: "Enter" });
+			assert.deepEqual(steps, [1, -1], "not while an input method composes, and not with nothing to show");
+		} finally {
+			await act(async () => root.unmount());
+			for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
+		}
 	});
 });
 

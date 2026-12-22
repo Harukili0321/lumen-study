@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { HostDialog } from "./host-dialog";
 import type { SourceEntry, SourceFolder } from "@/src/core";
 import { useChainTableStrings } from "@/components/i18n/chain-table";
+import { useServerText } from "@/components/i18n/server-text";
 
 export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSessions, busy, failure, onClose, onRun, renderFrame }: {
 	sources: SourceEntry[]; folders: SourceFolder[]; deleteSessions: boolean; onDeleteSessions: (checked: boolean) => void;
@@ -11,6 +12,7 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
 }) {
 	const t = useChainTableStrings();
+	const said = useServerText();
 	const chats = sources.filter((s) => s.kind === "chat");
 	const names = [...sources.map((s) => s.label ?? s.id), ...folders.map((f) => f.name)];
 	const frame = <div role="dialog" aria-modal="true" aria-label={t.deleteSources} data-testid="delete-source-dialog"
@@ -28,7 +30,7 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 				<span className="mt-1 block text-xs text-muted-foreground">{t.sessionsNote}</span>
 			</span>
 		</label>}
-		{failure && <p role="alert" data-testid="source-delete-failure" className="mt-3 text-xs text-foreground">{failure}</p>}
+		{failure && <p role="alert" data-testid="source-delete-failure" className="mt-3 text-xs text-foreground">{said(failure)}</p>}
 		<div className="mt-4 flex justify-end gap-2">
 			<button type="button" data-testid="source-delete-cancel" disabled={busy} onClick={onClose} className="rounded-sm px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40">{t.cancel}</button>
 			<button type="button" data-testid="source-delete-confirm" disabled={busy} onClick={onRun} className="rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-40">{busy ? t.deleting : failure ? t.tryAgain : t.delete}</button>

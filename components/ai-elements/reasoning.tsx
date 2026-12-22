@@ -24,6 +24,7 @@ import { Streamdown } from "streamdown";
 import { transformMathDelimiters } from "@/src/core";
 import { streamdownPlugins, streamdownRehypePlugins, streamdownRemend } from "./message";
 import { mdComponents } from "@/components/md-blocks";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { Shimmer } from "./shimmer";
 
 interface ReasoningContextValue {
@@ -155,6 +156,7 @@ function ThinkingMarkdown({ children }: { children: string }) {
    the full text, and the chevron at the top right folds it back. The Agent
    thinking setting and its toggle-all shortcut open and close it as before. */
 function ThinkingRow({ text }: { text: string }) {
+  const t = useTranscriptCardStrings();
   const { isStreaming, isOpen, setIsOpen, contentId } = useReasoning();
   // A thought with no text yet (or none at all) has nothing to unfold: a
   // plain line, never a button (owner, 2026-12-08: opened, it collapsed to
@@ -162,7 +164,7 @@ function ThinkingRow({ text }: { text: string }) {
   if (!text.trim()) {
     return (
       <div data-testid="thinking-row" className="-mx-2 flex min-w-0 select-none items-center px-2 py-0.5 font-sans text-base text-foreground/80">
-        <span className="min-w-0 flex-1 truncate">{isStreaming ? <Shimmer duration={1}>Thinking…</Shimmer> : "Thought"}</span>
+        <span className="min-w-0 flex-1 truncate">{isStreaming ? <Shimmer duration={1}>{t.thinkingNow}</Shimmer> : t.thought}</span>
       </div>
     );
   }
@@ -177,7 +179,7 @@ function ThinkingRow({ text }: { text: string }) {
         className="lh-thinking-row-btn -mx-2 flex w-[calc(100%+1rem)] min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-0.5 text-left font-sans text-base text-foreground/80 hover:text-foreground"
       >
         <span className="min-w-0 flex-1 truncate">
-          {preview || (isStreaming ? <Shimmer duration={1}>Thinking…</Shimmer> : "Thought")}
+          {preview || (isStreaming ? <Shimmer duration={1}>{t.thinkingNow}</Shimmer> : t.thought)}
         </span>
         <ChevronRightIcon aria-hidden className="lh-chevron size-4 shrink-0 opacity-65" />
       </button>
@@ -194,7 +196,7 @@ function ThinkingRow({ text }: { text: string }) {
         data-testid="thinking-row"
         aria-expanded
         aria-controls={contentId}
-        aria-label="Fold thinking"
+        aria-label={t.foldThinking}
         onClick={(event) => { setIsOpen(false); blurAfterPointerClick(event); }}
         className="lh-thinking-fold absolute -inset-x-1.5 top-0 z-10 flex h-[1lh] cursor-pointer items-center justify-end rounded-md px-1.5 text-foreground/75 transition-colors hover:text-foreground"
       >

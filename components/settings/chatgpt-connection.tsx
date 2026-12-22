@@ -8,6 +8,7 @@ import { Toggle } from "./controls";
 import { currentSettingsStrings, useSettingsStrings } from "./strings";
 import { useChatGPTBridge } from "./subscription-client";
 import type { CloseOutcome } from "@/components/interaction-layers";
+import { serverText } from "@/components/i18n/server-text";
 
 export const CHATGPT_NOTICE = "Lumen Study stores your ChatGPT account details and credentials in an unencrypted local file on this device. When this connection is used, relevant conversation context, learning material, and tool results are sent directly to OpenAI. ChatGPT plan limits apply; any additional credits are authorized and managed in ChatGPT, not Lumen Study.";
 export function chatGPTNotice(web = false): string { return web ? `${CHATGPT_NOTICE.replace("on this device", "on the machine running Lumen Study")} Complete ChatGPT sign-in in a browser on that same machine.` : CHATGPT_NOTICE; }
@@ -269,7 +270,7 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 				<p className="mt-3 text-sm font-semibold text-error">{s.subDisconnectAccountTitle}</p>
 				<p className="mt-3 text-xs text-foreground">{managed?.email || s.subAccount}</p>
 				<p className="mt-3 text-xs text-muted-foreground">{s.subDisconnectAccountBody(web)}</p>
-				{context.error && <p role="alert" className="mt-3 text-xs text-error">{context.error}</p>}
+				{context.error && <p role="alert" className="mt-3 text-xs text-error">{serverText(context.error, s.locale)}</p>}
 				<div className="mt-4 flex items-center justify-end gap-2">
 					<Button variant="ghost" size="sm" disabled={busy} onClick={close}>{s.cancel}</Button>
 					<Button variant="destructive" size="sm" data-testid="chatgpt-confirm-disconnect" disabled={busy || !managedPresent} onClick={() => bridge && managed && void control("disconnect", () => bridge.disconnect(managed.id), managed.id)}>{s.subDisconnectAccount}</Button>
@@ -298,7 +299,7 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 				</div>
 				{!status.available && <p className="mt-3 text-xs text-muted-foreground">{s.chatgptDesktopOnly}</p>}
 				{status.pending && <p role="status" className="mt-3 text-xs text-muted-foreground">{s.subWaitingBrowser}</p>}
-				{context.error && <p role="alert" className="mt-3 text-xs text-error">{context.error}</p>}
+				{context.error && <p role="alert" className="mt-3 text-xs text-error">{serverText(context.error, s.locale)}</p>}
 				{dialog.kind === "manage" && managed && <div className="mt-4 flex flex-wrap items-center justify-between gap-3" data-testid="chatgpt-account-strip">
 					<div data-testid="chatgpt-managed-identity" className="flex min-w-0 items-center gap-2 text-xs text-foreground">
 						{status.accounts.length > 1 && managedPresent && !busy ? <select aria-label={s.subManageAccount} value={managed.id} onChange={(event) => context.manage(event.target.value)} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1.5">
@@ -346,7 +347,7 @@ export function ChatGPTConnection({ labelClassName }: { setup?: boolean; labelCl
 				{accounts.map((a) => <option key={a.id} value={a.id}>{a.email || s.subAccount}</option>)}
 			</select>}
 		</ConnectionRow>
-		{ui.inlineError && <p role="alert" className="text-xs text-error">{ui.inlineError}</p>}
+		{ui.inlineError && <p role="alert" className="text-xs text-error">{serverText(ui.inlineError, s.locale)}</p>}
 		{ui.warning && <div role="alert" data-testid="chatgpt-revocation-warning" className="rounded-sm border border-border px-3 py-2 text-xs text-muted-foreground">{s.chatgptRevocation}<button type="button" className="ml-2 cursor-pointer underline underline-offset-2" onClick={ui.dismissWarning}>{s.dismiss}</button></div>}
 	</div>;
 }

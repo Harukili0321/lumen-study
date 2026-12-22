@@ -4,56 +4,51 @@
  * THE INTERFACE LANGUAGE (owner 2026-12-06: en / zh). Settings → General →
  * Language stores `general.language`; while nothing is stored the language
  * follows the system (navigator.language: zh-* reads as Chinese, anything
- * else as English). Settings and the identity-check surfaces have strings
- * for both; the rest of the app is English.
+ * else as English). The text itself: components/i18n/ (the app),
+ * components/settings/strings.ts, components/verify/i18n.tsx.
  *
- * The root layout seeds the stored choice, so a chosen language is already
- * in the server render. An unset one renders English first and switches on
- * the client when the system is Chinese.
+ * The root layout seeds the stored choice and the language the request asks
+ * for (Accept-Language), so the server render is already in the right one.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { AppLanguage } from "@/src/core";
+import { appLanguageOf, type AppLanguage } from "@/src/core";
 
 const subscribe = (onChange: () => void) => {
 	window.addEventListener("languagechange", onChange);
 	return () => window.removeEventListener("languagechange", onChange);
 };
-const clientSystemLocale = (): AppLanguage => (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-/** The server render (and hydration) of an unset language is English. */
-const serverSystemLocale = (): AppLanguage => "en";
+const clientSystemLocale = (): AppLanguage => appLanguageOf(navigator.language);
 
 interface AppLocaleValue {
+	/** The language in use: the stored choice, else the system's. */
+	locale: AppLanguage;
 	/** The stored choice; undefined = follow the system. */
 	chosen: AppLanguage | undefined;
 	/** Called after Settings saved the general section. */
 	setChosen: (language: AppLanguage | undefined) => void;
 }
 
-const AppLocaleContext = createContext<AppLocaleValue>({ chosen: undefined, setChosen: () => {} });
+const AppLocaleContext = createContext<AppLocaleValue>({ locale: "en", chosen: undefined, setChosen: () => {} });
 
-export function AppLocaleProvider({ initialLanguage, children }: { initialLanguage: AppLanguage | undefined; children: ReactNode }) {
+/** Reads the system's language once for the whole app, so that text costs a
+ *  component no more than a context read. `requestedLanguage`: the system's as
+ *  the page request named it, for the server render and hydration; the
+ *  browser's own (navigator.language) then takes over. */
+export function AppLocaleProvider({ initialLanguage, requestedLanguage = "en", children }: { initialLanguage: AppLanguage | undefined; requestedLanguage?: AppLanguage; children: ReactNode }) {
 	const [chosen, setChosenState] = useState(initialLanguage);
 	const setChosen = useCallback((language: AppLanguage | undefined) => setChosenState(language), []);
-	const value = useMemo(() => ({ chosen, setChosen }), [chosen, setChosen]);
-	return <AppLocaleContext.Provider value={value}>
-		<HtmlLang />
-		{children}
-	</AppLocaleContext.Provider>;
-}
-
-/** Keeps <html lang> on the language in use. */
-function HtmlLang() {
-	const locale = useAppLocale();
+	const system = useSyncExternalStore(subscribe, clientSystemLocale, () => requestedLanguage);
+	const locale = chosen ?? system;
+	const value = useMemo(() => ({ locale, chosen, setChosen }), [locale, chosen, setChosen]);
+	// <html lang> stays on the language in use (documentLocale reads it).
 	useEffect(() => { document.documentElement.lang = locale === "zh" ? "zh-CN" : "en"; }, [locale]);
-	return null;
+	return <AppLocaleContext.Provider value={value}>{children}</AppLocaleContext.Provider>;
 }
 
-/** The language in use: the stored choice, else the system's. */
+/** The language in use. */
 export function useAppLocale(): AppLanguage {
-	const { chosen } = useContext(AppLocaleContext);
-	const system = useSyncExternalStore(subscribe, clientSystemLocale, serverSystemLocale);
-	return chosen ?? system;
+	return useContext(AppLocaleContext).locale;
 }
 
 /** The stored choice and its setter (Settings → General → Language). */

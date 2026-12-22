@@ -18,6 +18,8 @@ This reference describes the [repository source](README.md#about-these-docs). Se
 
 [`eslint.config.mjs`](../eslint.config.mjs) restricts shell imports into `src/` to the core/server barrels, prevents core imports from IO layers, and prevents agents importing server/store adapters. Dependencies arrive through injected contexts/ports. These rules are not a proof of pure core, one composition root, or one writer per store: some core modules are Node-bound and excluded from the browser barrel; server modules can import adapters. Scripts, Electron, and tests are outside these zones.
 
+**Interface text** is in English and Chinese: `components/i18n/`, one file per area, with Settings' in `components/settings/strings.ts` and the identity check's in `components/verify/i18n.tsx`. English is the reference; a missing Chinese entry fails the type check. Built-in plugins carry their own (`plugins/<id>/src/i18n.*`), and the desktop menus theirs (`electron/main.cjs`). Server errors stay English in code and records; `components/i18n/server-text.ts` translates the app's own sentences where one is shown. What a model or a provider writes is shown as it came.
+
 ## Conversations and turns
 
 A **conversation** is a durable `ChatRecord` with native `LhMessage[]`, settings, optional plan, and usage logs. Missing `kind` means teaching; `practice` selects the practitioner; `intake` selects the [memory intake agent](#personal-memory). An **engine** is the resolved Pi model, stream function, and thinking level. An application **turn** constructs a fresh native Pi `Agent` from saved history; it can make several model calls and execute tools. It is not an HTTP connection or a single generation.

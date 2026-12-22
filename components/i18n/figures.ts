@@ -69,6 +69,11 @@ const en = {
 	closeQuestionWindow: "Close the question window",
 	/** A question reference chip: open the window on it. */
 	showInQuestionWindow: "Show this question in the question window",
+	/** The other reference chips (transcript-ref-chip.tsx): in the figure
+	 *  window, or as a copy under the passage. */
+	showRefInWindow: (kind: "demo" | "figure" | "image") => `Show this ${kind} in the figure window`,
+	openRefHere: (kind: "demo" | "figure" | "image") => `Open this earlier ${kind} here`,
+	closeRefHere: (kind: "demo" | "figure" | "image") => `Close the copy of this ${kind}`,
 	/** A teacher figure's name: "Figure 3". */
 	figureName: (n: string | undefined) => (n ? `Figure ${n}` : "Figure"),
 	/** A teacher diagram's name: "Diagram 2". */
@@ -98,6 +103,8 @@ const en = {
 };
 
 export type FigureStrings = typeof en;
+
+const REF_NOUN_ZH = { demo: "演示", figure: "图", image: "图片" };
 
 const zh: FigureStrings = {
 	copyDiagramSource: "复制图示源码",
@@ -145,6 +152,9 @@ const zh: FigureStrings = {
 	nextQuestion: "下一题",
 	closeQuestionWindow: "关闭题目小窗",
 	showInQuestionWindow: "在题目小窗中显示这道题",
+	showRefInWindow: () => "在图示窗口中显示",
+	openRefHere: (kind) => `在这里打开前面的${REF_NOUN_ZH[kind]}`,
+	closeRefHere: (kind) => `收起这里的${REF_NOUN_ZH[kind]}`,
 	figureName: (n) => (n ? `图 ${n}` : "图"),
 	diagramName: (n) => `图示 ${n}`,
 	tags: { demo: "演示", image: "图片", drawing: "正在画" },

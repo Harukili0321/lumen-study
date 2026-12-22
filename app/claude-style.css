@@ -132,7 +132,8 @@ html.lh-style-claude [data-streamdown="table-body"] [data-streamdown="table-row"
 
 /* The active / hovered / keyboard-selected session: a rounded block inset
    from the edges instead of a full-width bar. The block is a pseudo-element
-   so the row's geometry (folder rails, indents) stays as it is. */
+   so the row's geometry (folder rails, indents) stays as it is. The pointer
+   on the row's "⋯", or its menu open, keeps the block. */
 html.lh-style-claude button[data-session-id] {
 	background-color: transparent;
 	isolation: isolate;
@@ -148,7 +149,8 @@ html.lh-style-claude button[data-session-id]::before {
 	transition: background-color 150ms ease-out;
 }
 
-html.lh-style-claude button[data-session-id]:is(:hover, .bg-accent)::before {
+html.lh-style-claude button[data-session-id]:is(:hover, .bg-accent)::before,
+html.lh-style-claude [data-source-drag-row]:is(:hover, [data-menu-open]) > button[data-session-id]::before {
 	background-color: var(--accent);
 }
 
@@ -175,7 +177,7 @@ html.lh-style-claude [data-lh-primary] {
 }
 
 /* The composers' send buttons: a rounded square inside the 20px shell. */
-html.lh-style-claude [data-lh-primary]:is([aria-label="Send"], [aria-label="Start session"]) {
+html.lh-style-claude [data-lh-primary="send"] {
 	border-radius: 0.625rem;
 }
 
@@ -209,8 +211,9 @@ html.lh-style-claude [data-lh-dictation-slot] {
 	justify-content: flex-start;
 }
 
-/* Dictate: a small microphone. An error keeps its text. */
-html.lh-style-claude [data-testid="dictation-toggle"] {
+/* Dictate: a small microphone. An error keeps its text; while recording the
+   button keeps its own red Stop. */
+html.lh-style-claude [data-testid="dictation-toggle"]:not([data-state="recording"]) {
 	border-color: transparent;
 	background-color: transparent;
 	box-shadow: none;
@@ -218,15 +221,15 @@ html.lh-style-claude [data-testid="dictation-toggle"] {
 	color: var(--muted-foreground);
 }
 
-html.lh-style-claude [data-testid="dictation-toggle"]:not([aria-label^="Dictation failed"]) {
+html.lh-style-claude [data-testid="dictation-toggle"][data-state="idle"] {
 	width: 1.75rem;
 }
 
-html.lh-style-claude [data-testid="dictation-toggle"]:not([aria-label^="Dictation failed"]) > span {
+html.lh-style-claude [data-testid="dictation-toggle"][data-state="idle"] > span {
 	display: none;
 }
 
-html.lh-style-claude [data-testid="dictation-toggle"]:hover:not(:disabled) {
+html.lh-style-claude [data-testid="dictation-toggle"]:not([data-state="recording"]):hover:not(:disabled) {
 	background-color: var(--accent);
 	color: var(--foreground);
 }

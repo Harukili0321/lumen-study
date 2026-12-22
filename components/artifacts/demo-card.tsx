@@ -10,6 +10,9 @@ import { downloadFile, slugFilename } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { FIGURE_WINDOW_BUTTON, FigureWindowRow, useFigureWindow, type FigureWindowBodyProps, type FigureWindowSlots } from "@/components/figure-window-context";
 import { demoItemKey, type FigureWindowDemo } from "@/components/figure-window-items";
+import { useFigureStrings } from "@/components/i18n/figures";
+import { useServerText } from "@/components/i18n/server-text";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { usePersistedInvert } from "./invert-state";
 import {
 	composeDemoDocument,
@@ -141,11 +144,14 @@ export function DemoOutputCard({
 	initialInverted?: boolean;
 }) {
 	const windowApi = useFigureWindow();
+	const t = useTranscriptCardStrings();
+	const figures = useFigureStrings();
+	const said = useServerText();
 	const result = output as DemoResult | undefined;
 	if (!result || typeof result.html !== "string" || typeof result.title !== "string") {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-				Demo completed, but the result could not be displayed.
+				{t.demo.unreadable}
 			</div>
 		);
 	}
@@ -154,10 +160,10 @@ export function DemoOutputCard({
 		return (
 			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card-failed">
 				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					Interactive demo
-					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
+					{t.demo.labelFailed}
+					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">{t.failed}</span>
 				</div>
-				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The demo could not be built."}</p>
+				<p className="mt-2 text-sm text-muted-foreground">{result.notes ? said(result.notes) : figures.drawingFailed("demo")}</p>
 			</div>
 		);
 	}
@@ -195,6 +201,7 @@ function DemoFrame({
 	/** Set in the figure window: the window lays the demo out. */
 	layout?: (slots: FigureWindowSlots) => ReactNode;
 }) {
+	const { demo: t, invertColors } = useTranscriptCardStrings();
 	const actions = useContext(ChatActionsContext);
 	const iframeRef = useRef<HTMLIFrameElement | null>(null);
 	const [state, setState] = useState<DemoBridgeState>(INITIAL_DEMO_BRIDGE_STATE);
@@ -312,14 +319,14 @@ function DemoFrame({
 			<Toggle
 				checked={inverted}
 				onChange={toggleInverted}
-				label="Invert demo brightness"
-				title="Invert colors"
+				label={t.invert}
+				title={invertColors}
 				discIcon={<InvertDiscIcon className="size-3" />}
 			/>
 			<button
 				type="button"
-				aria-label="Download demo as HTML"
-				title="Download as HTML"
+				aria-label={t.download}
+				title={t.downloadShort}
 				// The file carries the formula runtime (no bridge): its math
 				// renders offline, like the card.
 				onClick={async () => {
@@ -334,9 +341,9 @@ function DemoFrame({
 			</button>
 			<button
 				type="button"
-				aria-label={expanded ? "Exit the expanded demo" : "Expand the demo to the whole window"}
+				aria-label={expanded ? t.collapse : t.expand}
 				aria-pressed={expanded}
-				title={expanded ? (windowed ? "Back to the figure window (Esc)" : "Back to the lesson (Esc)") : "Expand to the whole window"}
+				title={expanded ? (windowed ? t.backToWindow : t.backToLesson) : t.expandShort}
 				onClick={() => setExpanded((open) => !open)}
 				data-testid="demo-expand"
 				className={buttonClass}
@@ -349,7 +356,7 @@ function DemoFrame({
 		<DemoErrorChip
 			title={title}
 			message={state.error}
-			onSend={actions ? () => actions.sendText(`The demo "${title}" threw an error: ${state.error}`) : undefined}
+			onSend={actions ? () => actions.sendText(t.errorMessage(title, state.error!)) : undefined}
 		/>
 	) : null;
 	// The stage: in the lesson a plain wrapper; fitted (the window, or
@@ -405,7 +412,7 @@ function DemoFrame({
 			: "flex items-center justify-between gap-2"}>
 			<div className="flex min-w-0 items-baseline gap-2">
 				<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					interactive demo
+					{t.label}
 				</span>
 				<span className="truncate text-xs font-medium tracking-wide text-foreground">{title}</span>
 			</div>
@@ -463,12 +470,13 @@ export function DemoErrorChip({
 	message: string;
 	onSend?: () => void;
 }) {
+	const t = useTranscriptCardStrings().demo;
 	return (
 		<div
 			className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-error/10 px-3 py-2 text-sm text-error"
 			data-testid="demo-error-chip"
 		>
-			<span className="font-medium">This demo threw an error</span>
+			<span className="font-medium">{t.threw}</span>
 			<span className="min-w-0 flex-1 truncate font-mono text-xs" title={message}>
 				{message}
 			</span>
@@ -479,7 +487,7 @@ export function DemoErrorChip({
 					className="rounded-md border border-error/40 px-2 py-1 text-xs font-medium hover:bg-error/15"
 					data-testid="demo-error-send"
 				>
-					Send to teacher
+					{t.sendToTeacher}
 				</button>
 			)}
 		</div>

@@ -71,6 +71,7 @@ import { NotesImportControl, NotesImportErrors, NotesImportNotices, useNotesImpo
 import { PluginGraphActions } from "@/components/plugin-chrome";
 import { SettingsSlider as SettingSlider } from "@/components/settings/controls";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { ChevronDownIcon, FileTextIcon, ListTreeIcon, Loader2Icon, SearchIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { graphFolderIds, graphFolderVisibleIds, incrementalLayout, propositionSessionHref, type GraphCostSummary, type GraphNode, type GraphSnapshot } from "@/src/core";
 import { costLabel } from "@/components/usage-format";
@@ -136,6 +137,15 @@ const NODE_COLOR_TOKEN = "--primary";
 // src/core/render-settings.ts (shared with the server store + tests).
 
 type RenderSettings = GraphRenderSettings;
+
+/** What covers the canvas on home, kept clear when the search shows its
+ *  matches: the row of floating controls above, the cards under that row
+ *  (mastery, exams) at the right, the new-session composer below, and half a
+ *  node name at the sides. */
+function matchInsets(controls: HTMLElement | null) {
+	const cards = Array.from(controls?.children ?? []).slice(1).map((card) => card.getBoundingClientRect().width);
+	return { top: 72, right: 96 + Math.max(0, ...cards), bottom: 176, left: 96 };
+}
 
 /**
  * Pure filter predicate for the search panel: a node is visible when the
@@ -458,6 +468,7 @@ function GraphSettingsControl({
 			>
 				<button
 				type="button"
+				aria-label={t.settingsHint}
 				aria-expanded={open}
 				onClick={() => setOpen((o) => !o)}
 				className={`flex size-9 items-center justify-center rounded-xl bg-background transition-colors hover:bg-accent ${
@@ -847,6 +858,8 @@ export function GraphChromeRow({
 	isEmpty,
 	query,
 	onQuery,
+	matches = 0,
+	onShowMatches,
 	noMatch,
 	importing,
 	searchInputRef,
@@ -858,6 +871,11 @@ export function GraphChromeRow({
 	isEmpty: boolean;
 	query: string;
 	onQuery: (v: string) => void;
+	/** How many nodes the search found (0 while the field is empty). */
+	matches?: number;
+	/** Enter in the field: bring the matches into view; again: the next ones,
+	 *  Shift+Enter: the previous. */
+	onShowMatches?: (step: 1 | -1) => void;
 	/** The search panel's "No matching nodes." note (computed by the
 	 *  wrapper — it owns visibleIds + the snapshot). */
 	noMatch: boolean;
@@ -887,11 +905,22 @@ export function GraphChromeRow({
 							ref={searchInputRef}
 							value={query}
 							onChange={(e) => onQuery(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+								e.preventDefault();
+								if (matches > 0) onShowMatches?.(e.shiftKey ? -1 : 1);
+							}}
 							placeholder={t.searchNodesPlaceholder}
 							aria-label={t.searchNodes}
 							spellCheck={false}
-							className="h-7 w-full rounded-lg border bg-background pl-8 text-xs outline-none placeholder:text-muted-foreground focus:border-ring"
+							className={cn("h-7 w-full rounded-lg border bg-background pl-8 text-xs outline-none placeholder:text-muted-foreground focus:border-ring", matches > 0 && "pr-12")}
 						/>
+						{matches > 0 && (
+							<span data-testid="graph-match-count" role="status" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground">
+								<span aria-hidden="true">{matches} ↵</span>
+								<span className="sr-only">{t.matchingNodes(matches)}</span>
+							</span>
+						)}
 					</div>
 					</Hint>
 					{noMatch && (
@@ -1008,6 +1037,7 @@ export function GraphView({
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const interactions = useInteractionLayers();
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
+	const controlsRef = useRef<HTMLDivElement | null>(null);
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	const { resolvedMode, colors, appearance: { showTelemetry } } = useAppearance();
 	const t = useGraphStrings();
@@ -1144,6 +1174,8 @@ export function GraphView({
 	// consumed by the visibility feed and the "no matches" hint.
 	const visibleIds = useMemo(() => snapshot ? graphVisibleIds(snapshot, query, filterVisibleIds) : new Set<string>(),
 		[snapshot, query, filterVisibleIds]);
+	const matches = useMemo(() => query.trim() === "" || !snapshot ? 0 : snapshot.propositions.filter((node) => visibleIds.has(node.id)).length,
+		[snapshot, query, visibleIds]);
 	// The chain table overlay (chains-overlay plan, 2026-09-29) —
 	// component-local: a browsing surface, not graph state.
 	const [chainsOpen, setChainsOpen] = useState(false);
@@ -1675,13 +1707,16 @@ export function GraphView({
 			    against the full-bleed parent) — the row NEVER wraps (owner
 			    rejected the two-row fold); in narrow windows the search is
 			    the flexible element and shrinks instead. */}
-			<div className="lh-no-drag lh-wco-floating absolute right-2 top-2 z-10 flex max-w-[calc(100%-5.5rem)] flex-col items-end gap-2">
+			<div ref={controlsRef} className="lh-no-drag lh-wco-floating absolute right-2 top-2 z-10 flex max-w-[calc(100%-6.75rem)] flex-col items-end gap-2">
 			{/* z-20 (2026-09-20): the row paints above the cost number below
 			    it — without this, the later-in-DOM cost control layered over
 			    the settings/coverage dropdowns (owner report), still hoverable
 			    and clickable on top of them. The row is a stacking context, so
-			    its open dropdowns cover the number; clicks land on the panel. */}
-			<div className="relative z-20 flex min-w-0 items-start gap-2">
+			    its open dropdowns cover the number; clicks land on the panel.
+			    max-w-full: an item aligned to a column's end is as wide as its
+			    content, past the column's cap, unless it is told not to be; the
+			    search then stops shrinking and covers the header's controls. */}
+			<div className="relative z-20 flex min-w-0 max-w-full items-start gap-2">
 				{/* The actions row (empty-graph chrome wave, owner 2026-09-25):
 				    Import Notes always — the empty graph's entry point; search +
 				    settings only when nodes exist, fading in on their mount. */}
@@ -1694,6 +1729,8 @@ export function GraphView({
 					isEmpty={isEmpty}
 					query={query}
 					onQuery={setQuery}
+					matches={matches}
+					onShowMatches={(step) => rendererRef.current?.showMatches(step, matchInsets(controlsRef.current))}
 					noMatch={snapshot !== null && visibleIds.size === 0 && query.trim() !== ""}
 					importing={importing}
 					searchInputRef={searchInputRef}

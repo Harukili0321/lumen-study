@@ -1,11 +1,12 @@
 /**
  * THE APP CHROME'S TEXT: the update banner, the keyboard-shortcut cheat
  * sheet (its action names are Settings' kbdAction, components/settings/
- * strings.ts) and the session Find bar, in English and Chinese. The
- * language is the app's (components/app-locale.tsx).
+ * strings.ts), the plugin shortcuts, the session Find bar and the page for
+ * an address with nothing behind it, in English and Chinese. The language is
+ * the app's (components/app-locale.tsx).
  */
 
-import type { AppLanguage } from "@/src/core";
+import { PLUGIN_SHORTCUT_REASONS, type AppLanguage } from "@/src/core";
 import { useAppLocale } from "@/components/app-locale";
 
 const en = {
@@ -20,6 +21,15 @@ const en = {
 	escToClose: "Esc to close",
 	scope: { global: "Global", chat: "Chat", graph: "Graph view" },
 	unbound: "Unbound",
+	// A plugin's shortcuts (components/plugin-shortcuts.tsx): where one works
+	// and why one is off.
+	shortcutScope: {
+		app: "App-wide",
+		teaching: "Teaching",
+		practice: "Practice",
+		views: (ids: readonly string[]) => `Views: ${ids.join(", ")}`,
+	},
+	shortcutReason: PLUGIN_SHORTCUT_REASONS,
 
 	// The session Find bar (components/session-find.tsx).
 	sessionFind: "Session Find",
@@ -31,6 +41,10 @@ const en = {
 	nextMatchTitle: "Next match (Enter)",
 	closeFind: "Close Find",
 	closeFindTitle: "Close Find (Esc)",
+
+	// The 404 page (components/page-not-found.tsx).
+	pageNotFound: "This page could not be found.",
+	backToHome: "Back to home",
 };
 
 export type AppChromeStrings = typeof en;
@@ -45,6 +59,17 @@ const zh: AppChromeStrings = {
 	escToClose: "按 Esc 关闭",
 	scope: { global: "全局", chat: "会话", graph: "知识图谱" },
 	unbound: "未设置",
+	shortcutScope: {
+		app: "整个应用",
+		teaching: "讲解",
+		practice: "练习",
+		views: (ids) => `页面：${ids.join("、")}`,
+	},
+	shortcutReason: {
+		notAllowed: "插件操作不能使用这个按键",
+		core: (action) => `和应用的快捷键冲突：${action}`,
+		plugin: (plugin, action) => `和“${plugin} · ${action}”冲突`,
+	},
 
 	sessionFind: "会话内查找",
 	findInSession: "在会话中查找",
@@ -55,6 +80,9 @@ const zh: AppChromeStrings = {
 	nextMatchTitle: "下一个匹配（Enter）",
 	closeFind: "关闭查找",
 	closeFindTitle: "关闭查找（Esc）",
+
+	pageNotFound: "找不到这个页面。",
+	backToHome: "返回首页",
 };
 
 export function appChromeStrings(locale: AppLanguage): AppChromeStrings {

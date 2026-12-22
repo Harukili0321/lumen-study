@@ -44,7 +44,6 @@ const ICONS: Record<TranscriptRefKind, ComponentType<{ className?: string; "aria
 	image: ImageIcon,
 	question: CircleHelp,
 };
-const NOUNS: Record<TranscriptRefKind, string> = { demo: "demo", figure: "figure", image: "image", question: "question" };
 
 /** The figure window's key for a linked item; null for a question. */
 function windowKeyOf(target: ResolvedTranscriptRef): string | null {
@@ -75,16 +74,15 @@ export function TranscriptRefChip({ children, ...props }: { children?: ReactNode
 		title = open ? t.closeQuestionWindow : t.showInQuestionWindow;
 		toggle = () => questionWindow.toggle(item);
 	} else {
-		const noun = NOUNS[target.kind];
 		const windowKey = windowKeyOf(target);
 		const windowItem = figureWindow && windowKey ? figureWindow.itemOf(windowKey) : undefined;
 		if (figureWindow && windowItem) {
 			open = figureWindow.current?.key === windowItem.key;
-			title = open ? "Close the figure window" : `Show this ${noun} in the figure window`;
+			title = open ? t.closeFigureWindow : t.showRefInWindow(target.kind);
 			toggle = () => figureWindow.toggle(windowItem);
 		} else if (passage) {
 			open = passage.isOpen(label);
-			title = open ? `Close the copy of this ${noun}` : `Open this earlier ${noun} here`;
+			title = open ? t.closeRefHere(target.kind) : t.openRefHere(target.kind);
 			toggle = () => passage.toggle(label);
 		} else {
 			return <span>{children}</span>;

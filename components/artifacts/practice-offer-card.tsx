@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DumbbellIcon } from "lucide-react";
-import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
+import { documentLocale } from "@/components/i18n/document-locale";
+import { useHomeStrings } from "@/components/i18n/home";
+import { transcriptCardStrings, useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { PathText } from "@/components/file-path-chip";
 import { SessionStarter } from "@/components/start-session";
 import { useProject } from "@/components/project-context";
@@ -16,7 +18,7 @@ import { parseOfferPracticeDetails, practiceOpeningMessage, type ArtifactPartPro
  *  `projectId` is the offering session's project (P17), so the practice
  *  joins the project its lesson belongs to. */
 export async function startPracticeSession(details: OfferPracticeDetails, fetchLike: typeof fetch, projectId?: string): Promise<string> {
-	return new SessionStarter().start({ title: practiceOpeningMessage(details), kind: "practice", ...(projectId ? { projectId } : {}) }, fetchLike);
+	return new SessionStarter().start({ title: practiceOpeningMessage(details, transcriptCardStrings(documentLocale()).offer.opening), kind: "practice", ...(projectId ? { projectId } : {}) }, fetchLike);
 }
 
 /**
@@ -33,6 +35,8 @@ export function PracticeOfferCard({ part }: ArtifactPartProps) {
 
 /** The card itself (the router lives here, so the parse above stays pure). */
 export function PracticeOfferView({ details }: { details: OfferPracticeDetails }) {
+	const t = useTranscriptCardStrings().offer;
+	const { openingFailure } = useHomeStrings();
 	const router = useRouter();
 	// The card is only visible inside its own session, and opening a session
 	// makes its project current (P3), so the current project is the offering
@@ -54,7 +58,7 @@ export function PracticeOfferView({ details }: { details: OfferPracticeDetails }
 		<div data-testid="practice-offer-card" className="my-3 rounded-xl border bg-card/60 p-3">
 			<div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				<DumbbellIcon aria-hidden="true" className="size-3.5 text-primary" />
-				<span>Practice</span>
+				<span>{t.practice}</span>
 			</div>
 			<p className="text-sm font-medium">{details.topic}</p>
 			{details.nodes.length > 0 && (
@@ -70,20 +74,21 @@ export function PracticeOfferView({ details }: { details: OfferPracticeDetails }
 				</div>
 			)}
 			<details className="mt-2">
-				<summary className="cursor-pointer text-xs text-muted-foreground">Opening message</summary>
-				<p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{practiceOpeningMessage(details)}</p>
+				<summary className="cursor-pointer text-xs text-muted-foreground">{t.message}</summary>
+				<p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{practiceOpeningMessage(details, t.opening)}</p>
 			</details>
 			<div className="mt-3 flex items-center gap-3">
 				<button
 					type="button"
 					data-testid="practice-offer-start"
+					data-lh-primary=""
 					disabled={busy}
 					onClick={start}
 					className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-opacity enabled:hover:opacity-90 disabled:opacity-60"
 				>
-					{busy ? "Starting…" : "Start practice"}
+					{busy ? t.starting : t.startPractice}
 				</button>
-				{failed && <span role="alert" className="text-xs text-error">{OPENING_PROMPT_FAILURE}</span>}
+				{failed && <span role="alert" className="text-xs text-error">{openingFailure}</span>}
 			</div>
 		</div>
 	);

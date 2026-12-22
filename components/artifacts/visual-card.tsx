@@ -10,6 +10,9 @@ import { SvgImage } from "@/components/artifacts/svg-image";
 import { FIGURE_WINDOW_BUTTON, FigureWindowRow, useFigureWindow, type FigureWindowBodyProps } from "@/components/figure-window-context";
 import { containSize, figureItemKey, type FigureWindowFigure } from "@/components/figure-window-items";
 import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
+import { useFigureStrings } from "@/components/i18n/figures";
+import { useServerText } from "@/components/i18n/server-text";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 import { useImageSnapshot } from "./use-image-snapshot";
 import { usePersistedInvert } from "./invert-state";
 
@@ -55,12 +58,13 @@ export function VisualOutputCard({
 	initialInverted?: boolean;
 }) {
 	const windowApi = useFigureWindow();
+	const figures = useFigureStrings();
 	const result = output as VisualResult | undefined;
 	if (windowApi && messageId && result && typeof result.svg === "string" && result.svg.length > 0) {
 		return (
 			<FigureWindowRow
 				testId="visual-card-row"
-				item={{ kind: "figure", key: figureItemKey(messageId), name: "Figure", messageId, result, inverted: initialInverted }}
+				item={{ kind: "figure", key: figureItemKey(messageId), name: figures.figureName(undefined), messageId, result, inverted: initialInverted }}
 			/>
 		);
 	}
@@ -76,6 +80,9 @@ function VisualInlineCard({
 	messageId?: string;
 	initialInverted?: boolean;
 }) {
+	const { figure: t, image: imageText, failed: failedLabel, invertColors, openFullscreen } = useTranscriptCardStrings();
+	const figures = useFigureStrings();
+	const said = useServerText();
 	const result = output as VisualResult | undefined;
 	const snapshot = useImageSnapshot(result?.image?.snapshotId);
 	const svg = result?.image && snapshot.image ? embedLearnerImage(result.svg, snapshot.image) : result?.svg ?? "";
@@ -88,7 +95,7 @@ function VisualInlineCard({
 	if (!result || typeof result.svg !== "string") {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-				Figure completed, but the result could not be displayed.
+				{t.unreadable}
 			</div>
 		);
 	}
@@ -101,14 +108,14 @@ function VisualInlineCard({
 		return (
 			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="visual-card-failed">
 				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					Figure
-					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
+					{t.label}
+					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">{failedLabel}</span>
 				</div>
-				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The figure could not be drawn."}</p>
+				<p className="mt-2 text-sm text-muted-foreground">{result.notes ? said(result.notes) : figures.drawingFailed("visual")}</p>
 			</div>
 		);
 	}
-	if (result.image && !snapshot.image) return <div className="my-4 text-sm text-muted-foreground" role="status">{snapshot.failed ? "Image snapshot could not be loaded." : "Loading image…"}</div>;
+	if (result.image && !snapshot.image) return <div className="my-4 text-sm text-muted-foreground" role="status">{snapshot.failed ? imageText.loadFailed : imageText.loading}</div>;
 	return (
 		/* NO CARD CHROME (owner round, 2026-10-07): the figure is document
 		   material — no border, no padding box. Image first, then the CAPTION
@@ -153,7 +160,7 @@ function VisualInlineCard({
 					? "mt-2 flex w-0 min-w-full flex-wrap items-center justify-between gap-2"
 					: "mt-2 flex items-center justify-between gap-2"
 			}>
-				<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Figure</div>
+				<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t.label}</div>
 				<div className={!invertible ? "ml-auto flex items-center gap-1.5" : "flex items-center gap-1.5"}>
 					{/* The invert affordance (owner round, 2026-10-07): the disc IS
 					    the half-filled contrast circle; the tooltip names it. */}
@@ -161,15 +168,15 @@ function VisualInlineCard({
 						<Toggle
 							checked={inverted}
 							onChange={toggleInverted}
-							label="Invert figure brightness"
-							title="Invert colors"
+							label={t.invert}
+							title={invertColors}
 							discIcon={<InvertDiscIcon className="size-3" />}
 						/>
 					)}
 					<button
 						type="button"
-						aria-label="Download figure as SVG"
-						title="Download as SVG"
+						aria-label={t.download}
+						title={t.downloadShort}
 						onClick={() => downloadFile("figure.svg", svg, "image/svg+xml")}
 						data-testid="visual-download"
 						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -179,8 +186,8 @@ function VisualInlineCard({
 					{overlay && (
 						<button
 							type="button"
-							aria-label="Open figure fullscreen"
-							title="Open fullscreen"
+							aria-label={t.fullscreen}
+							title={openFullscreen}
 							onClick={() => overlay.openFigure(svg, shownInverted)}
 							data-testid="visual-open"
 							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -198,6 +205,7 @@ function VisualInlineCard({
  *  window on its white backing (an annotated photo never grows past its
  *  pixels); the switch, download and fullscreen ride the title bar. */
 export function VisualWindowBody({ item, stage, layout }: FigureWindowBodyProps<FigureWindowFigure>) {
+	const { figure: t, image: imageText, invertColors, openFullscreen } = useTranscriptCardStrings();
 	const { result, messageId } = item;
 	const snapshot = useImageSnapshot(result.image?.snapshotId);
 	const overlay = useSessionMermaid();
@@ -206,7 +214,7 @@ export function VisualWindowBody({ item, stage, layout }: FigureWindowBodyProps<
 	const shownInverted = invertible && inverted;
 	if (result.image && !snapshot.image) {
 		return layout({
-			body: <div className="p-4 text-sm text-muted-foreground" role="status">{snapshot.failed ? "Image snapshot could not be loaded." : "Loading image…"}</div>,
+			body: <div className="p-4 text-sm text-muted-foreground" role="status">{snapshot.failed ? imageText.loadFailed : imageText.loading}</div>,
 		});
 	}
 	const svg = result.image && snapshot.image ? embedLearnerImage(result.svg, snapshot.image) : result.svg;
@@ -218,17 +226,17 @@ export function VisualWindowBody({ item, stage, layout }: FigureWindowBodyProps<
 					<Toggle
 						checked={inverted}
 						onChange={toggleInverted}
-						label="Invert figure brightness"
-						title="Invert colors"
+						label={t.invert}
+						title={invertColors}
 						discIcon={<InvertDiscIcon className="size-3" />}
 					/>
 				)}
-				<button type="button" aria-label="Download figure as SVG" title="Download as SVG" data-testid="visual-download"
+				<button type="button" aria-label={t.download} title={t.downloadShort} data-testid="visual-download"
 					onClick={() => downloadFile("figure.svg", svg, "image/svg+xml")} className={FIGURE_WINDOW_BUTTON}>
 					<DownloadIcon className="size-3.5" />
 				</button>
 				{overlay && (
-					<button type="button" aria-label="Open figure fullscreen" title="Open fullscreen" data-testid="visual-open"
+					<button type="button" aria-label={t.fullscreen} title={openFullscreen} data-testid="visual-open"
 						onClick={() => overlay.openFigure(svg, shownInverted)} className={FIGURE_WINDOW_BUTTON}>
 						<MaximizeIcon className="size-3.5" />
 					</button>

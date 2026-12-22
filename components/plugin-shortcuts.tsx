@@ -1,22 +1,27 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { KEYBOARD_ACTIONS, KEYMAP_CHANGED_EVENT, loadOverrides, pluginShortcutId, pluginShortcutMatches, resolvePluginShortcuts, eventBinding, isTypingSurface, type PluginPageActionContext, type PluginShortcutCandidate, type KeymapOverrides } from "@/src/core";
+import { KEYBOARD_ACTIONS, KEYMAP_CHANGED_EVENT, loadOverrides, pluginDisplayName, pluginShortcutId, pluginShortcutMatches, resolvePluginShortcuts, eventBinding, isTypingSurface, type AppLanguage, type PluginPageActionContext, type PluginShortcutCandidate, type KeymapOverrides } from "@/src/core";
+import { useAppLocale } from "@/components/app-locale";
+import { appChromeStrings, useAppChromeStrings, type AppChromeStrings } from "@/components/i18n/app-chrome";
+import { useSettingsStrings } from "@/components/settings/strings";
 import { usePlugins } from "./plugins";
 import type { FrontendPlugin, PluginFrontendManager } from "./plugin-manager";
 import type { InteractionLayersController } from "./interaction-layers";
 import { findCurrentSurfaceBoundary } from "./plugin-surface-targets";
 
-export function pluginShortcutCandidates(plugins: readonly FrontendPlugin[]): PluginShortcutCandidate[] {
+/** Each registered shortcut with its plugin's name in the app's language. */
+export function pluginShortcutCandidates(plugins: readonly FrontendPlugin[], locale: AppLanguage = "en"): PluginShortcutCandidate[] {
 	return plugins.flatMap(plugin => !plugin.info.enabled || plugin.phase !== "active" ? [] : (plugin.shortcuts ?? []).flatMap(({ actionId, shortcut }) => {
 		const action = plugin.actions.find(action => action.id === actionId);
-		return action ? [{ id: pluginShortcutId(plugin.info.id, actionId), pluginId: plugin.info.id, actionId, pluginName: plugin.info.manifest?.name ?? plugin.info.id, name: action.name, shortcut }] : [];
+		return action ? [{ id: pluginShortcutId(plugin.info.id, actionId), pluginId: plugin.info.id, actionId, pluginName: plugin.info.manifest ? pluginDisplayName(plugin.info.manifest, locale) : plugin.info.id, name: action.name, shortcut }] : [];
 	}));
 }
-export function coreShortcutBindings(overrides: KeymapOverrides = loadOverrides()): Map<string, string> {
+/** Each core binding with its action's name (`names`: the app language's). */
+export function coreShortcutBindings(overrides: KeymapOverrides = loadOverrides(), names: Readonly<Record<string, string>> = {}): Map<string, string> {
 	return new Map(KEYBOARD_ACTIONS.filter(action => !action.displayOnly).flatMap(action => {
 		const binding = overrides[action.id] ?? action.binding;
-		return binding ? [[binding, action.label] as const] : [];
+		return binding ? [[binding, names[action.id] ?? action.label] as const] : [];
 	}));
 }
 export function useKeymapRevision() {
@@ -31,18 +36,21 @@ export function useKeymapRevision() {
 }
 export function usePluginShortcutRows() {
 	const { snapshot } = usePlugins();
+	const { shortcutReason } = useAppChromeStrings();
+	const { kbdAction } = useSettingsStrings();
 	useKeymapRevision();
-	const candidates = pluginShortcutCandidates(snapshot.plugins), overrides = loadOverrides();
-	return { candidates, rows: resolvePluginShortcuts(candidates, overrides, coreShortcutBindings(overrides)) };
+	const candidates = pluginShortcutCandidates(snapshot.plugins, useAppLocale());
+	const resolve = (overrides: KeymapOverrides) => resolvePluginShortcuts(candidates, overrides, coreShortcutBindings(overrides, kbdAction), shortcutReason);
+	return { resolve, rows: resolve(loadOverrides()) };
 }
 export function usePluginShortcutPage(pathname: string, read: () => PluginPageActionContext | undefined) {
 	const { manager } = usePlugins();
 	const latest = useRef(read); latest.current = read;
 	useLayoutEffect(() => manager?.registerShortcutPage(pathname, () => latest.current()), [manager, pathname]);
 }
-export function pluginShortcutScopeLabel(candidate: PluginShortcutCandidate): string {
+export function pluginShortcutScopeLabel(candidate: PluginShortcutCandidate, { shortcutScope: t }: Pick<AppChromeStrings, "shortcutScope"> = appChromeStrings("en")): string {
 	const scope = candidate.shortcut.scope;
-	return scope === "app" ? "App-wide" : [...(scope.sessions ?? []).map(kind => kind === "teaching" ? "Teaching" : "Practice"), ...(scope.views?.length ? [`Views: ${scope.views.join(", ")}`] : [])].join(" · ");
+	return scope === "app" ? t.app : [...(scope.sessions ?? []).map(kind => t[kind]), ...(scope.views?.length ? [t.views(scope.views)] : [])].join(" · ");
 }
 
 /** Window-bubble fallback only; never an independent low-level plugin listener. */

@@ -69,6 +69,7 @@ import { PluginsSection } from "./plugins-section.tsx";
 import { PluginSettingsPage } from "./plugin-settings-page.tsx";
 import { ProfileRows } from "./profile-row.tsx";
 import { usePlugins } from "@/components/plugins";
+import { serverText } from "@/components/i18n/server-text";
 import { ChatGPTUIProvider } from "./chatgpt-connection.tsx";
 import { NativeSubscriptionUIProvider } from "./subscription-connections.tsx";
 
@@ -369,7 +370,7 @@ export function SettingsDialogBody({
 					const detail = (await res.json().catch(() => ({}))) as {
 						error?: string;
 					};
-					if (ticket === writeOrder.current.issued) setError(`${section}: ${detail.error ?? res.status}`);
+					if (ticket === writeOrder.current.issued) setError(s.saveFailed(section, detail.error ? serverText(detail.error) : String(res.status)));
 					return false;
 				}
 				// Only the acknowledged record is canonical: never substitute the
@@ -378,7 +379,7 @@ export function SettingsDialogBody({
 				const stored = reply?.settings;
 				if (!stored || typeof stored !== "object" || Array.isArray(stored) || stored.version !== 1 ||
 					!stored[section] || typeof stored[section] !== "object" || Array.isArray(stored[section])) {
-					if (ticket === writeOrder.current.issued) setError(`${section}: ${s.saveNotConfirmed}`);
+					if (ticket === writeOrder.current.issued) setError(s.saveFailed(section, s.saveNotConfirmed));
 					return false;
 				}
 				if (ticket >= writeOrder.current.acknowledged) {
@@ -397,7 +398,7 @@ export function SettingsDialogBody({
 				notifySettingsSaved(section);
 				return confirms?.(stored) ?? true;
 			} catch (error) {
-				if (ticket === writeOrder.current.issued) setError(`${section}: ${error instanceof Error ? error.message : String(error)}`);
+				if (ticket === writeOrder.current.issued) setError(s.saveFailed(section, error instanceof Error ? error.message : String(error)));
 				return false;
 			} finally {
 				authority.pendingWrites--;

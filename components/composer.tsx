@@ -254,7 +254,7 @@ export function Composer({
 		<button
 			type="submit"
 			aria-label={showStop ? str.stop : str.send}
-			data-lh-primary={showStop ? undefined : ""}
+			data-lh-primary={showStop ? undefined : "send"}
 			disabled={!showStop && !canSend}
 			className={cn(
 				"flex shrink-0 items-center justify-center transition-colors",

@@ -59,7 +59,9 @@ const en = {
 	folderDeleteFailed: (status: number) => `Could not delete the folder (${status}).`,
 	folderDeleteNetwork: "Could not delete the folder — network error.",
 
-	// The session context menu.
+	// The session context menu, and the "⋯" on a row that opens it.
+	more: "More",
+	moreFor: (name: string) => `More actions for ${name}`,
 	batchArchive: (n: number) => `Archive ${n} sessions`,
 	batchUnarchive: (n: number) => `Unarchive ${n} sessions`,
 	batchMove: (n: number) => `Move ${n} sessions to project`,
@@ -158,6 +160,8 @@ const zh: SidebarStrings = {
 	folderDeleteFailed: (status) => `文件夹删除失败（${status}）。`,
 	folderDeleteNetwork: "文件夹删除失败：网络错误。",
 
+	more: "更多",
+	moreFor: (name) => `“${name}”的更多操作`,
 	batchArchive: (n) => `归档 ${n} 个会话`,
 	batchUnarchive: (n) => `取消归档 ${n} 个会话`,
 	batchMove: (n) => `把 ${n} 个会话移到项目`,

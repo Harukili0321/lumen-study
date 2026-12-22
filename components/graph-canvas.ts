@@ -311,6 +311,13 @@ const GLOW_SCALE = 1.7; // halo outer radius = node radius x this (proportional,
 const GLOW_ALPHA = 0.3; // halo opacity at the disc edge, fading outward
 const HOVER_FADE_MS = 180; // hover halo opacity fade length
 const ZOOM_EASE_MS = 45; // wheel-zoom glide: exponential-ease time constant (~250ms per notch)
+const ZOOM_MIN = 0.02;
+const ZOOM_MAX = 40;
+// The search's Enter (owner, 2026-12-22): how tall a node name must be on
+// screen to be read, how tall it gets at most, and how long the flight takes.
+const READABLE_LABEL_PX = 12;
+const COMFORT_LABEL_PX = 15;
+const FLIGHT_MS = 420;
 
 /** Extra pickable radius (px) beyond the disc — the whole halo is
  *  hit-testable (the old flicker fix, minus the picking shader). */
@@ -442,9 +449,11 @@ export function labelAlpha(
 	return clamp01(1 - (ratio - labelZoom) / span);
 }
 
+export interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
+
 /** The camera transform that frames `bbox` in a w×h viewport with padding. */
 export function fitTransform(
-	bbox: { minX: number; maxX: number; minY: number; maxY: number },
+	bbox: Bounds,
 	w: number,
 	h: number,
 	padding: number,
@@ -455,6 +464,37 @@ export function fitTransform(
 	const cx = (bbox.minX + bbox.maxX) / 2;
 	const cy = (bbox.minY + bbox.maxY) / 2;
 	return { x: w / 2 - cx * k, y: h / 2 - cy * k, k };
+}
+
+/** The zoom from which node names can be read: past the label gate, and tall
+ *  enough on screen. */
+export function readableZoom(kFit: number, settings: Pick<GraphRenderSettings, "labelZoom" | "labelSize">): number {
+	return Math.min(Math.max(kFit / settings.labelZoom, READABLE_LABEL_PX / settings.labelSize), ZOOM_MAX);
+}
+
+/** Split points into groups that each fit a w×h window, so that showing one
+ *  group after the other shows every point. Greedy: a group starts where the
+ *  remaining points are densest and takes the nearest ones that still fit.
+ *  Returns the groups' bounds, the group with the most points first. */
+export function groupsThatFit(points: readonly Pt[], w: number, h: number): Bounds[] {
+	const crowd = new Map(points.map((p) => [p, points.reduce((n, q) => n + (Math.abs(q.x - p.x) <= w / 2 && Math.abs(q.y - p.y) <= h / 2 ? 1 : 0), 0)]));
+	let rest = [...points].sort((a, b) => crowd.get(b)! - crowd.get(a)!);
+	const groups: { bounds: Bounds; size: number }[] = [];
+	while (rest.length > 0) {
+		const seed = rest[0]!;
+		const from = (p: Pt) => Math.hypot(p.x - seed.x, p.y - seed.y);
+		let bounds: Bounds = { minX: seed.x, maxX: seed.x, minY: seed.y, maxY: seed.y };
+		const taken = new Set<Pt>();
+		for (const p of [...rest].sort((a, b) => from(a) - from(b))) {
+			const wider = { minX: Math.min(bounds.minX, p.x), maxX: Math.max(bounds.maxX, p.x), minY: Math.min(bounds.minY, p.y), maxY: Math.max(bounds.maxY, p.y) };
+			if (p !== seed && (wider.maxX - wider.minX > w || wider.maxY - wider.minY > h)) continue;
+			bounds = wider;
+			taken.add(p);
+		}
+		groups.push({ bounds, size: taken.size });
+		rest = rest.filter((p) => !taken.has(p));
+	}
+	return groups.sort((a, b) => b.size - a.size).map((group) => group.bounds);
 }
 
 /** The arrowhead geometry for a directed edge a→b: shaft endpoints
@@ -600,7 +640,7 @@ export class GraphCanvasRenderer {
 	private kFit = 1;
 	/** World-space bounds of the current nodes — fit() and the resize-time
 	 *  kFit refresh share it (computed once per setData, not per resize). */
-	private worldBBox: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
+	private worldBBox: Bounds | null = null;
 
 	private data: CanvasData | null = null;
 	/** id -> node for the current data (avoids O(n^2) scans). */
@@ -646,6 +686,13 @@ export class GraphCanvasRenderer {
 	// Smooth wheel zoom: wheel events accumulate a target scale (cursor-
 	// anchored); each tick eases the camera toward it instead of jumping.
 	private zoomTarget: { k: number; x: number; y: number } | null = null;
+	// A camera flight (showMatches): the world point `to` glides from its place
+	// on screen (`offset` from `center`) to `center` while the zoom changes.
+	private flight: { to: Pt; center: Pt; offset: Pt; k0: number; k1: number; start: number } | null = null;
+	/** The matches' groups (showMatches) and the one last shown; both are
+	 *  void as soon as the matches or the data change. */
+	private matchGroups: Bounds[] | null = null;
+	private matchGroup = -1;
 	/** Clock for frame-rate-independent easing (updated every tick). */
 	private lastTickAt = 0;
 	private animating = false;
@@ -699,7 +746,7 @@ export class GraphCanvasRenderer {
 		// d3-zoom owns pan / wheel zoom-to-cursor / touch pinch; every
 		// transform change just marks dirty (draws happen in OUR loop).
 		this.zoomBehavior = zoom<HTMLCanvasElement, unknown>()
-			.scaleExtent([0.02, 40])
+			.scaleExtent([ZOOM_MIN, ZOOM_MAX])
 			.on("zoom", ({ transform }) => {
 				this.transform = transform;
 				this.markDirty();
@@ -750,6 +797,8 @@ export class GraphCanvasRenderer {
 			const { x: tx, y: ty, k } = this.transform;
 			const wx = (prevW / 2 - tx) / k;
 			const wy = (prevH / 2 - ty) / k;
+			this.flight = null; // it was aimed at the old viewport
+			this.matchGroups = null;
 			this.syncSize();
 			if (!this.hasFit) this.fit(); // first real size → fit once
 			else {
@@ -778,6 +827,7 @@ export class GraphCanvasRenderer {
 
 	setData(data: CanvasData): void {
 		this.data = data;
+		this.matchGroups = null;
 		this.nodeById = new Map(data.nodes.map((n) => [n.id, n]));
 		let minX = Infinity;
 		let minY = Infinity;
@@ -812,6 +862,7 @@ export class GraphCanvasRenderer {
 
 	setSettings(settings: GraphRenderSettings): void {
 		this.settings = settings;
+		this.matchGroups = null;
 		this.geoVersion++; // sizes/wrap width changed → rebuild geometry
 		this.markDirty();
 	}
@@ -934,7 +985,48 @@ export class GraphCanvasRenderer {
 
 	setVisible(visible: ReadonlySet<string> | null): void {
 		this.visible = visible;
+		this.matchGroups = null;
 		this.geoVersion++; // member visibility changes hulls + paths
+		this.markDirty();
+	}
+
+	/** Fly to the visible nodes, close enough to read their names (the search's
+	 *  Enter). When they do not all fit at that size, each call shows the next
+	 *  group of them (`step` -1: the one before), the largest first, wrapping.
+	 *  `insets`: the canvas edges that other controls cover. */
+	showMatches(step: 1 | -1, insets: { top: number; right: number; bottom: number; left: number }): void {
+		const { data, settings, viewW, viewH } = this;
+		if (!data || !settings || viewW < 10 || viewH < 10) return;
+		const w = Math.max(viewW - insets.left - insets.right, 120);
+		const h = Math.max(viewH - insets.top - insets.bottom, 120);
+		const center = { x: insets.left + w / 2, y: insets.top + h / 2 };
+		const k = readableZoom(this.kFit, settings);
+		if (!this.matchGroups) {
+			const matches = data.nodes.filter((n) => !isImpNodeId(n.id) && (!this.visible || this.visible.has(n.id)));
+			this.matchGroups = groupsThatFit(matches, w / k, h / k);
+			this.matchGroup = step === 1 ? -1 : 0;
+		}
+		const groups = this.matchGroups;
+		if (groups.length === 0) return;
+		this.matchGroup = (this.matchGroup + step + groups.length) % groups.length;
+		const group = groups[this.matchGroup]!;
+		const fit = Math.min(w / Math.max(group.maxX - group.minX, 1e-6), h / Math.max(group.maxY - group.minY, 1e-6));
+		this.flyTo(
+			{ x: (group.minX + group.maxX) / 2, y: (group.minY + group.maxY) / 2 },
+			Math.max(k, Math.min(fit, COMFORT_LABEL_PX / settings.labelSize)),
+			center,
+		);
+	}
+
+	private flyTo(to: Pt, k1: number, center: Pt): void {
+		const { x, y, k } = this.transform;
+		this.zoomTarget = null;
+		const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		this.flight = {
+			to, center, k0: k, k1,
+			offset: { x: to.x * k + x - center.x, y: to.y * k + y - center.y },
+			start: performance.now() - (still ? FLIGHT_MS : 0),
+		};
 		this.markDirty();
 	}
 
@@ -991,8 +1083,9 @@ export class GraphCanvasRenderer {
 		const delta = -e.deltaY * (e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002);
 		const { x, y } = this.eventPos(e);
 		const current = this.zoomTarget?.k ?? this.transform.k;
-		// Must stay inside the zoomBehavior's scaleExtent [0.02, 40].
-		const k = Math.min(Math.max(current * Math.exp(delta), 0.02), 40);
+		// Must stay inside the zoomBehavior's scaleExtent.
+		const k = Math.min(Math.max(current * Math.exp(delta), ZOOM_MIN), ZOOM_MAX);
+		this.flight = null;
 		this.zoomTarget = { k, x, y };
 		// Fresh easing clock so the glide starts gentle, never half-done.
 		this.lastTickAt = performance.now();
@@ -1034,6 +1127,7 @@ export class GraphCanvasRenderer {
 		// the right-pointerup must never read as a click (the detail card
 		// used to open under the menu).
 		if (e.button !== 0) return;
+		this.flight = null; // the pointer takes over
 		const pos = this.eventPos(e);
 		const node = this.pickAt(pos.x, pos.y);
 		if (node && this.sim) {
@@ -1178,7 +1272,7 @@ export class GraphCanvasRenderer {
 			const dt = Math.min(Math.max(now - this.lastTickAt, 8), 100);
 			this.lastTickAt = now;
 			const hoverAnim = this.advanceHover();
-			const zoomAnim = this.advanceZoom(dt);
+			const zoomAnim = this.advanceZoom(dt) || this.advanceFlight();
 			const simAnim = this.advanceSim();
 			this.draw();
 			// Keep frames coming ONLY while an animation is in motion (hover
@@ -1263,6 +1357,26 @@ export class GraphCanvasRenderer {
 			zoomIdentity.translate(x, y).scale(k),
 		);
 		return !done;
+	}
+
+	/** Flight step; returns true while flying. The zoom changes by a steady
+	 *  factor and the target moves straight to its place on screen, so it never
+	 *  leaves the view on the way. */
+	private advanceFlight(): boolean {
+		const flight = this.flight;
+		if (!flight) return false;
+		const t = Math.min((performance.now() - flight.start) / FLIGHT_MS, 1);
+		const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+		const k = flight.k0 * (flight.k1 / flight.k0) ** eased;
+		if (t === 1) this.flight = null;
+		select(this.canvas).call(
+			this.zoomBehavior.transform,
+			zoomIdentity.translate(
+				flight.center.x + flight.offset.x * (1 - eased) - flight.to.x * k,
+				flight.center.y + flight.offset.y * (1 - eased) - flight.to.y * k,
+			).scale(k),
+		);
+		return t < 1;
 	}
 
 	/** Resize the backing store to the CSS box × devicePixelRatio; all

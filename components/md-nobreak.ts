@@ -21,11 +21,21 @@ import type { Element, ElementContent, Root, RootContent, Text } from "hast";
  * Only Unicode punctuation glues (",", ".", ")", "(", quotes, CJK "，。"):
  * letters never do, so text without spaces (CJK) keeps wrapping normally.
  * Punctuation between two spans ("$a$,$b$") joins them into one group.
+ *
+ * Which side it glues to follows the line-breaking rule for marks: a closing
+ * mark may not start a line, an opening one may not end it. Chinese sets no
+ * space around marks, so "变小，$x$ 变大" touches the formula on both sides:
+ * the "，" belongs to the words before it. Glued to the formula it would move
+ * down with it and start the next line.
  */
 export const NOBREAK_CLASS = "lh-nobreak";
 
-const LEADING = /^\p{P}+/u;
-const TRAILING = /\p{P}+$/u;
+/** Marks that end what they follow: a run after a span glues up to the first
+ *  opening mark, a run before a span only from after the last of these. */
+const CLOSING = String.raw`\p{Pe}\p{Pf}.,;:!?%…·、。，；：！？～`;
+const OPENING = String.raw`\p{Ps}\p{Pi}`;
+const LEADING = new RegExp(`^(?:(?![${OPENING}])\\p{P})+`, "u");
+const TRAILING = new RegExp(`(?:(?![${CLOSING}])\\p{P})+$`, "u");
 
 /** Inline wrappers that may hold nothing but a span ("[`f`](url)",
  *  "**$x$**"): glued WHOLE, so no text ever moves into or out of a link. */

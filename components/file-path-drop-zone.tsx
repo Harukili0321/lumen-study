@@ -8,6 +8,7 @@ import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
 import { ATTACHMENT_NOTICE_EVENT } from "@/components/pasted-images";
 import { useHomeStrings } from "@/components/i18n/home";
 import { useNoticeStrings } from "@/components/i18n/notices";
+import { useServerText } from "@/components/i18n/server-text";
 
 export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
 
@@ -19,6 +20,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 	onContentRoot?: (element: HTMLElement | null) => void;
 }) {
 	const t = useNoticeStrings();
+	const said = useServerText();
 	const browserNotice = useHomeStrings().browserNotice ?? BROWSER_NOTICE;
 	const root = useRef<HTMLElement>(null);
 	useEffect(() => {
@@ -124,7 +126,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				</div>
 			)}
 			{notice && <div role="status" className="absolute bottom-2 left-1/2 z-50 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-md border bg-card px-3 py-2 font-ui text-xs shadow-sm">
-				<span>{notice}</span>
+				<span>{said(notice)}</span>
 				<button type="button" aria-label={t.dismissNotice} onClick={() => setNotice("")} className="shrink-0 rounded-sm p-1 hover:bg-accent"><XIcon className="size-3" aria-hidden /></button>
 			</div>}
 		</main>

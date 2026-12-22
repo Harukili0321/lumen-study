@@ -10,6 +10,7 @@ import { projectAfterMove } from "@/components/project-navigation";
 import { moveSessionToProject, moveTargets } from "@/components/move-session";
 import { SESSION_MOVED_EVENT, announceSessionMoved, type SessionMovedDetail } from "@/components/session-moved";
 import { useProjectStrings } from "@/components/i18n/projects";
+import { useServerText } from "@/components/i18n/server-text";
 
 /*
  * The session page's project chip: the session's project beside its title.
@@ -47,6 +48,7 @@ export function SessionProjectMenuBody({ projects, sessionProjectId, onMove }: {
 export function SessionProjectChip({ chatId, projectId, compact = false }: { chatId: string; projectId: string; compact?: boolean }) {
 	const { projects, current, switchProject } = useProject();
 	const t = useProjectStrings();
+	const said = useServerText();
 	const interactions = useInteractionLayers();
 	const pathname = usePathname();
 	const [open, setOpen] = useState(false);
@@ -107,7 +109,7 @@ export function SessionProjectChip({ chatId, projectId, compact = false }: { cha
 			</button>
 			{failure && (
 				<button type="button" role="alert" data-testid="session-project-error" title={t.dismiss} onClick={() => setFailure(null)}
-					className="lh-no-drag min-w-0 shrink truncate text-left text-xs text-error">{failure}</button>
+					className="lh-no-drag min-w-0 shrink truncate text-left text-xs text-error">{said(failure)}</button>
 			)}
 			{open && (
 				<MenuShell onClose={() => { setOpen(false); return "closed"; }} anchorRef={anchorRef} testid="session-project-menu" preferredSide="down" align="left"

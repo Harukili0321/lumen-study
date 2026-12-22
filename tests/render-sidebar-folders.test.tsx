@@ -1,12 +1,14 @@
+import React, { act } from "react";
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { parseHTML } from "linkedom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, sidebarFolderBox, sidebarRail, sidebarRowBox, sidebarRuleInset } from "../components/sidebar-folders.tsx";
 
 const folder = { id: "f1", name: "Physics", parentId: null, createdAt: "2026-10-01T00:00:00.000Z" };
 const row = (depth: number, open: boolean, compact = false) => renderToStaticMarkup(
 	<SidebarFolderRow folder={folder} depth={depth} open={open} compact={compact} dropActive={false} renaming={false} draggable
-		onToggle={() => {}} onContextMenu={() => {}} onRename={async () => {}} onRenameDone={() => {}} />,
+		onToggle={() => {}} onContextMenu={() => {}} onMenuButton={() => {}} onRename={async () => {}} onRenameDone={() => {}} />,
 );
 
 it("nested rows still start at the parent's rail without a rule on the folder heading itself", () => {
@@ -51,4 +53,39 @@ it("the folder Delete reuses the session dialog's surface with plural wording", 
 	const one = folderDeleteCopy({ sessions: 1, subfolders: 0, notes: 1, parentName: "Top" });
 	assert.match(one.body, /the 1 session inside/);
 	assert.match(one.body, /1 imported notes file inside moves to “Top”\./);
+});
+
+it("a folder row's “⋯” shows on hover, stays while its menu is open, and never toggles the folder", async () => {
+	const button = (html: string) => html.match(/<button[^>]*data-testid="row-menu"[^>]*>/)![0];
+	const idle = button(row(0, false));
+	assert.match(idle, /aria-label="More actions for Physics"/);
+	assert.match(idle, /aria-haspopup="menu"/);
+	assert.match(idle, /aria-expanded="false"/);
+	assert.match(idle, /pointer-events-none opacity-0 group-hover\/row:pointer-events-auto group-hover\/row:opacity-100/, "hidden, and out of a tap's way, until the row is hovered");
+	const opened = renderToStaticMarkup(<SidebarFolderRow folder={folder} depth={0} open={false} dropActive={false} renaming={false} draggable menuOpen
+		onToggle={() => {}} onContextMenu={() => {}} onMenuButton={() => {}} onRename={async () => {}} onRenameDone={() => {}} />);
+	assert.match(opened, /data-testid="sidebar-folder-row-f1"[^>]*data-menu-open=""/, "the row stays highlighted under its menu");
+	assert.match(button(opened), /aria-expanded="true"/);
+	assert.doesNotMatch(button(opened).split(" ").join("\n"), /^(pointer-events-none|opacity-0)$/m);
+
+	const { window, document } = parseHTML("<html><body><div id='root'></div></body></html>");
+	const globals = { React, window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+	const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+	Object.assign(globalThis, globals);
+	const { createRoot } = await import("react-dom/client");
+	const root = createRoot(document.getElementById("root")!);
+	const opens: (string | undefined)[] = [];
+	let toggles = 0;
+	try {
+		await act(async () => root.render(<SidebarFolderRow folder={folder} depth={0} open={false} dropActive={false} renaming={false} draggable
+			onToggle={() => { toggles++; }} onContextMenu={(event) => opens.push(event.currentTarget.dataset.testid)}
+			onMenuButton={(anchor) => opens.push(anchor.dataset.testid)} onRename={async () => {}} onRenameDone={() => {}} />));
+		await act(async () => { document.querySelector('[data-testid="sidebar-folder-f1"]')!.dispatchEvent(new window.Event("contextmenu", { bubbles: true, cancelable: true })); });
+		await act(async () => { document.querySelector<HTMLElement>('[data-testid="row-menu"]')!.click(); });
+		assert.deepEqual(opens, ["sidebar-folder-f1", "row-menu"], "one menu: from the row, or under the button");
+		assert.equal(toggles, 0, "the button never opens or closes the folder");
+	} finally {
+		await act(async () => root.unmount());
+		for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
+	}
 });

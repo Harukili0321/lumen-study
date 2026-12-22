@@ -9,6 +9,8 @@ import { PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card
 import { VisualOutputCard } from "@/components/artifacts/visual-card";
 import { PluginWorkerCard } from "@/components/artifacts/plugin-worker-card";
 import { WorkerResultDetails } from "@/components/artifacts/worker-result-presentation";
+import { useServerText } from "@/components/i18n/server-text";
+import { useTranscriptCardStrings } from "@/components/i18n/transcript-cards";
 
 /**
  * The sub-agent result delivery card (contracts.ts "THE ASYNC PROTOCOL" §4).
@@ -30,6 +32,8 @@ import { WorkerResultDetails } from "@/components/artifacts/worker-result-presen
  *     tool renderer and a persisted readable fallback (the call keeps its ack).
  */
 export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
+	const t = useTranscriptCardStrings();
+	const said = useServerText();
 	const artifactPart = message.parts.find((p) => p.type === "data-subagent-artifact");
 	const data = artifactPart?.data as SubagentArtifactData | undefined;
 	// The abort steer (2026-09 dock semantics): its message-type part is
@@ -43,14 +47,14 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
 		// learner aborts and do not invent an outcome for an unreadable task.
 		if (typeof aborted?.data?.failure === "string") return (
 			<div data-testid="job-delivery-failure" role="alert" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
-				<p className="font-medium">Background job recovery/delivery failed</p>
-				<p className="whitespace-pre-wrap break-words text-muted-foreground">{aborted.data.failure}</p>
+				<p className="font-medium">{t.deliveryFailed}</p>
+				<p className="whitespace-pre-wrap break-words text-muted-foreground">{said(aborted.data.failure)}</p>
 			</div>
 		);
 		if (aborted?.data) return <AbortedBadge kind={aborted.data.kind ?? "job"} />;
 		return (
 				<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-				A sub-agent finished, but its result could not be displayed.
+				{t.resultUnreadable}
 			</div>
 		);
 	}
@@ -82,11 +86,12 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
  * teacher's wake turn acknowledges the abort in the lesson itself,
  * this just marks what happened. */
 function AbortedBadge({ kind }: { kind: string }) {
+	const t = useTranscriptCardStrings();
 	return (
 		<div data-testid="job-aborted-badge" className="flex items-center gap-2 text-xs text-muted-foreground">
 			<CircleX className="size-3.5" />
-			<span className="font-medium uppercase tracking-wide">{kind}</span>
-			<span>aborted by the learner</span>
+			<span className="font-medium uppercase tracking-wide">{t.jobKind[kind] ?? kind}</span>
+			<span>{t.aborted}</span>
 		</div>
 	);
 }
@@ -96,18 +101,15 @@ function AbortedBadge({ kind }: { kind: string }) {
  * the badge marks delivery, the collapsed details carries the full text
  * + consulted pages. */
 function PdfCompleteBadge({ result }: { result: PdfResult }) {
+	const t = useTranscriptCardStrings().pdf;
 	// The honest count is READ pages (extract/render — sources v1 split);
 	// the ?? is runtime tolerance for pre-split persisted steers.
 	const readPages = result.pagesRead ?? result.pagesConsulted;
 	return (
 		<WorkerResultDetails testId="pdf-complete-badge" heading={<>
 				<span className="font-medium uppercase tracking-wide">PDF</span>
-				<span>reading complete</span>
-				{readPages.length > 0 && (
-					<span>
-						· read {readPages.length} page{readPages.length === 1 ? "" : "s"}
-					</span>
-				)}
+				<span>{t.complete}</span>
+				{readPages.length > 0 && <span>{t.pages(readPages.length)}</span>}
 			</>}>
 			<PdfBriefCard output={result} />
 		</WorkerResultDetails>
@@ -120,11 +122,12 @@ function PdfCompleteBadge({ result }: { result: PdfResult }) {
  * affordance): full markdown + sources, one click away, no extra fetch —
  * the artifact part in the record is the single source of truth. */
 function ResearchCompleteBadge({ result }: { result: ResearchResult }) {
+	const t = useTranscriptCardStrings().research;
 	return (
 		<WorkerResultDetails testId="research-complete-badge" heading={<>
-				<span className="font-medium uppercase tracking-wide">Research</span>
-				<span>complete</span>
-				{result.sources.length > 0 && <span>· {result.sources.length} sources</span>}
+				<span className="font-medium uppercase tracking-wide">{t.badge}</span>
+				<span>{t.complete}</span>
+				{result.sources.length > 0 && <span>{t.sources(result.sources.length)}</span>}
 			</>}>
 			<ResearchBriefCard output={result} />
 		</WorkerResultDetails>

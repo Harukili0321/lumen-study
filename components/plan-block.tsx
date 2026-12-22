@@ -444,6 +444,7 @@ export function PlanDiagram({
 						: {}),
 			}}
 			role={onNodeClick ? "group" : "img"}
+			data-plan-diagram=""
 			aria-label={str.planDiagram}
 		>
 			<defs>

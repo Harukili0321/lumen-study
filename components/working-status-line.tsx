@@ -6,22 +6,11 @@ import { formatTokens } from "@/components/usage-format";
 import { estimateTextTokens } from "@/src/core";
 import { useSessionStrings } from "@/components/i18n/session";
 import { useAppLocale } from "@/components/app-locale";
-import { formatElapsed as formatLocalElapsed } from "@/components/tool-run-groups";
+import { formatElapsed } from "@/components/tool-run-groups";
 
 /** What the teacher is doing right now, from the newest view part. The
  *  values are keys; the line shows them in the app's language. */
 export type WorkingActivity = "Thinking" | "Writing" | "Running tools" | "Evaluating";
-
-/** "12s", "1m 12s", "1h 4m": the turn's elapsed time. */
-export function formatElapsed(ms: number): string {
-	const total = Math.max(0, Math.floor(ms / 1000));
-	const h = Math.floor(total / 3600);
-	const m = Math.floor((total % 3600) / 60);
-	const s = total % 60;
-	if (h > 0) return `${h}h ${m}m`;
-	if (m > 0) return `${m}m ${s}s`;
-	return `${s}s`;
-}
 
 /** The newest part decides the activity: a tool call still running →
  *  Running tools; streaming text → Writing; anything else (reasoning, no
@@ -116,7 +105,7 @@ export function ConnectionText({ state }: { state: ConnectionState }) {
 	return (
 		<span data-testid="connection-state" className="min-w-0 truncate">
 			{state.kind === "quiet"
-				? str.connectionQuiet(formatLocalElapsed(now - state.since, locale))
+				? str.connectionQuiet(formatElapsed(now - state.since, locale))
 				: str.connectionRetrying(state.reason, state.attempt === undefined ? "" : `${state.attempt}/${state.maxRetries}`)}
 		</span>
 	);
@@ -132,6 +121,7 @@ export function ConnectionText({ state }: { state: ConnectionState }) {
  * both count on the same TurnClock.
  */
 export function WorkingStatusLine({ nativeMessages, clock, activity, connection }: { nativeMessages: readonly LhMessage[]; clock: TurnClock; activity: WorkingActivity; connection?: ConnectionState | null }) {
+	const locale = useAppLocale();
 	const str = useSessionStrings();
 	const label = str.activity[activity];
 	const [now, setNow] = useState(() => Date.now());
@@ -143,7 +133,7 @@ export function WorkingStatusLine({ nativeMessages, clock, activity, connection 
 	return (
 		<div data-testid="working-status" role="status" aria-label={label} className="flex items-center gap-2 py-1 font-ui text-sm text-muted-foreground">
 			<WorkingDots />
-			<span className="tabular-nums">{formatElapsed(now - clock.startedAt)}</span>
+			<span className="tabular-nums">{formatElapsed(now - clock.startedAt, locale)}</span>
 			{tokens > 0 && (
 				<>
 					<span aria-hidden="true">·</span>

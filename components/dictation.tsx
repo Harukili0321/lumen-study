@@ -837,6 +837,7 @@ export function DictationBar({ dictation, disabled = false, compact = false }: {
 					disabled={disabled || blocked}
 					aria-label={errorText ? t.failed(errorText) : t.start}
 					data-testid="dictation-toggle"
+					data-state={error ? "failed" : "idle"}
 					className={compact
 						? `flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 ${error ? "text-destructive" : "text-muted-foreground"}`
 						: "flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"}
@@ -857,6 +858,7 @@ export function DictationBar({ dictation, disabled = false, compact = false }: {
 					disabled={phase === "stopping"}
 					aria-label={t.stopLabel}
 					data-testid="dictation-toggle"
+					data-state="recording"
 					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
 				>
 					{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}

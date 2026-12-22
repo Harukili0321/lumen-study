@@ -16,6 +16,7 @@ const en = {
 	searchNodes: "Search nodes",
 	searchNodesPlaceholder: "Search nodes…",
 	noMatchingNodes: "No matching nodes.",
+	matchingNodes: (n: number) => `${plural(n, "matching node", "matching nodes")}. Press Enter to see ${n === 1 ? "it" : "them"}.`,
 	chains: "Chains",
 	everyChain: "Every reasoning chain",
 	// The empty graph and the minimal home's empty summary.
@@ -149,6 +150,7 @@ const zh: GraphStrings = {
 	searchNodes: "搜索节点",
 	searchNodesPlaceholder: "搜索节点…",
 	noMatchingNodes: "没有匹配的节点。",
+	matchingNodes: (n) => `找到 ${n} 个节点，按 Enter 查看。`,
 	chains: "推理链",
 	everyChain: "所有推理链",
 	knowledgeGraph: "知识图谱",

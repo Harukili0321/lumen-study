@@ -6,6 +6,7 @@ import { PluginSettingsRows } from "@/components/plugin-ui-host";
 import { pluginDisplayName } from "@/src/core";
 import { SettingsSection } from "./controls";
 import { useSettingsStrings } from "./strings";
+import { serverText } from "@/components/i18n/server-text";
 
 /** Plugin persistence belongs to the registration; the host only presents it. */
 export function PluginSettingsPage({ plugin }: { plugin: FrontendPlugin }) {
@@ -13,7 +14,7 @@ export function PluginSettingsPage({ plugin }: { plugin: FrontendPlugin }) {
 	const { info, settings } = plugin;
 	const name = info.manifest ? pluginDisplayName(info.manifest, s.locale) : info.id;
 	return <SettingsSection title={name} testid={`section-plugin-${info.id}`}>
-		{plugin.error && <p role="alert" className="break-words text-xs text-destructive">{plugin.error}</p>}
+		{plugin.error && <p role="alert" className="break-words text-xs text-destructive">{serverText(plugin.error, s.locale)}</p>}
 		{plugin.phase === "loading" ? <p role="status" className="text-xs text-muted-foreground">{s.pluginSettingsLoading}</p>
 			: plugin.phase === "error" ? !plugin.error && <p role="alert" className="text-xs text-destructive">{s.pluginSettingsFailed}</p>
 				: !settings ? <p className="text-xs text-muted-foreground">{s.pluginSettingsNone}</p>

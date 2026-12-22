@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { FigureWindowBodyProps } from "@/components/figure-window-context";
 import { formatElapsed, type FigureWindowDrawing } from "@/components/figure-window-items";
 import { useFigureStrings } from "@/components/i18n/figures";
+import { useServerText } from "@/components/i18n/server-text";
 
 /** The curve the pen traces. The nib rides it on a CSS motion path, so it
  *  keeps time with the strokes' CSS animations (SMIL runs on the SVG's own
@@ -49,6 +50,7 @@ function useElapsed(since: string, running: boolean): string {
 
 export function DrawingWindowBody({ item, layout }: FigureWindowBodyProps<FigureWindowDrawing>) {
 	const t = useFigureStrings();
+	const said = useServerText();
 	const failed = item.error !== undefined;
 	const ready = !failed && item.ready === true;
 	const drawing = !failed && !ready;
@@ -61,7 +63,7 @@ export function DrawingWindowBody({ item, layout }: FigureWindowBodyProps<Figure
 					{failed ? t.drawingFailed(item.job) : ready ? t.drawingReady(item.job) : t.drawingNow(item.job)}
 				</p>
 				{failed
-					? <p role="alert" data-testid="figure-drawing-error" className="max-w-[90%] text-xs text-destructive [overflow-wrap:anywhere]">{item.error}</p>
+					? <p role="alert" data-testid="figure-drawing-error" className="max-w-[90%] text-xs text-destructive [overflow-wrap:anywhere]">{said(item.error!)}</p>
 					: drawing && <p data-testid="figure-drawing-elapsed" className="text-xs tabular-nums text-muted-foreground">{t.drawingElapsed(elapsed)}</p>}
 			</div>
 		),
