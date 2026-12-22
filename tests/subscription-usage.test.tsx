@@ -21,10 +21,10 @@ const step = { inputTokens: 1000, outputTokens: 100, cacheReadTokens: undefined,
 const turn = (model: string, id: string): TurnUsage => ({ id, messageId: id, at: "2026-10-24T00:00:00Z", model, steps: [step] });
 
 test("only explicit subscription route IDs count as subscription use; names stay compact and unique", () => {
-	assert.equal(subscriptionLabel("chatgpt:gpt-5"), "ChatGPT");
+	assert.equal(subscriptionLabel("chatgpt:gpt-5.1"), "ChatGPT");
 	assert.equal(subscriptionLabel("github-copilot-subscription:fixture"), "GitHub Copilot");
 	assert.equal(subscriptionLabel("xai-subscription:grok"), "Grok");
-	for (const model of ["openai:gpt-5", "xai:grok", "github-copilot:fixture", "meta:muse", "radius:any", "kimi-coding:any"]) assert(!isSubscriptionModel(model));
+	for (const model of ["openai:gpt-5.1", "xai:grok", "github-copilot:fixture", "meta:muse", "radius:any", "kimi-coding:any"]) assert(!isSubscriptionModel(model));
 	assert.deepEqual(subscriptionLabels(["chatgpt:a", "xai-subscription:b", "chatgpt:c", "github-copilot-subscription:d"]), ["ChatGPT", "Grok", "GitHub Copilot"]);
 	assert.equal(costLabel(0.12, (n) => `$${n.toFixed(2)}`), "$0.12");
 	assert.equal(costLabel(null), "—");
@@ -32,7 +32,7 @@ test("only explicit subscription route IDs count as subscription use; names stay
 test("every subscription route is priced at its API twin's rates, cache reads at the cache rate (owner, 2026-12-08)", () => {
 	const cached = { ...step, cacheReadTokens: 50_000 };
 	const twins: [string, string][] = [
-		["chatgpt:gpt-5", "openai:gpt-5"],
+		["chatgpt:gpt-5.1", "openai:gpt-5.1"],
 		["github-copilot-subscription:grok-4.7", "github-copilot:grok-4.7"],
 		["xai-subscription:grok-4.6", "xai:grok-4.6"],
 		["antigravity:gemini-4-neon-high", "google:gemini-4-neon"],
@@ -50,10 +50,10 @@ test("every subscription route is priced at its API twin's rates, cache reads at
 	assert.equal(callCost(step, "antigravity:no-such-model"), null, "no API twin stays unpriced");
 });
 test("mixed session pricing sums every route's dollars and shows no plan label", () => {
-	const turns = [turn("github-copilot-subscription:grok-4.7", "copilot"), turn("xai-subscription:grok-4.6", "grok"), turn("chatgpt:gpt-5", "chatgpt"), turn("antigravity:gemini-4-neon-high", "agy"), turn("openai:gpt-5", "api")];
+	const turns = [turn("github-copilot-subscription:grok-4.7", "copilot"), turn("xai-subscription:grok-4.6", "grok"), turn("chatgpt:gpt-5.1", "chatgpt"), turn("antigravity:gemini-4-neon-high", "agy"), turn("openai:gpt-5.1", "api")];
 	const pricing = sessionCost({ turns });
 	assert.equal(pricing.unpriced, 0);
-	const sum = ["github-copilot:grok-4.7", "xai:grok-4.6", "openai:gpt-5", "google:gemini-4-neon", "openai:gpt-5"].reduce((total, model) => total + callCost(step, model)!, 0);
+	const sum = ["github-copilot:grok-4.7", "xai:grok-4.6", "openai:gpt-5.1", "google:gemini-4-neon", "openai:gpt-5.1"].reduce((total, model) => total + callCost(step, model)!, 0);
 	assert.ok(Math.abs(pricing.cost - sum) < 1e-12);
 	assert(pricing.modelCosts.every((row) => row.cost !== null && row.cost > 0));
 	const html = renderToStaticMarkup(<Telemetry><StatsBar turns={turns} pricing={pricing} /></Telemetry>);

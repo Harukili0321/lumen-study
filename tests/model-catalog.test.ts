@@ -78,8 +78,8 @@ describe("the model catalog projection", () => {
 		assert.deepEqual(glm!.supportedLevels, ["low", "high", "max"]);
 		assert.deepEqual(glm!.input, ["text", "image"]);
 		// pi's current glm price (pi 1.10.0 catalog refresh: 0.15/0.5/0.03 →
-		// 0.105/0.34/0.02; pi 1.0.2 had corrected cacheRead 0.05 → 0.03)
-		assert.deepEqual(glm!.cost, { input: 0.105, output: 0.34, cacheRead: 0.02, cacheWrite: 0 });
+		// 0.105/0.34/0.02, and 1.11.0: → 0.042/0.184/0.041)
+		assert.deepEqual(glm!.cost, { input: 0.042, output: 0.184, cacheRead: 0.041, cacheWrite: 0 });
 		// model slots wave: the providers surface + the resolved slot pins
 		const openrouter = providers.find((p) => p.id === "openrouter");
 		assert.ok(openrouter && openrouter.keyPresent, "openrouter federated (key pinned above)");

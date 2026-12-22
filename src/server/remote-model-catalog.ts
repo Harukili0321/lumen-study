@@ -17,6 +17,7 @@ const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_ROWS = 2000;
 const REQUEST_TIMEOUT_MS = 10_000;
+const AUTO_REFRESH_MS = 24 * 60 * 60 * 1000;
 
 // Only the picker’s builtin API-key chat providers. Existing dynamic/connected
 // routes (e.g. Radius, OAuth, Claude Code and user endpoints) are not pi.dev shards.
@@ -59,7 +60,7 @@ const rowSchema = z.object({
 	maxTokens: tokens,
 });
 
-// Pi 1.5.2 wire flags, per transport. Unknown behavior fails closed; the
+// Pi 1.11.0 wire flags, per transport. Unknown behavior fails closed; the
 // descriptors below are bounded values, never arbitrary request arguments.
 const flag = z.boolean().optional();
 const sessionAffinity = z.enum(["openai", "openai-nosession", "openrouter"]).optional();
@@ -94,7 +95,9 @@ const anthropicCompat = z.strictObject({
 	allowEmptySignature: flag, supportsStrictTools: flag, supportsMidConvoEffort: flag,
 	supportsMidConvoSystemMessages: flag, supportsMidConvoToolChanges: flag, supportsMessageThreads: flag,
 });
-const mistralCompat = z.strictObject({ supportsMidConvoSystemMessages: flag });
+const mistralCompat = z.strictObject({ supportsMidConvoSystemMessages: flag, supportsStrictMode: flag });
+const googleCompat = z.strictObject({ supportsStrictMode: flag, thinkingConfig: z.enum(["level", "budget"]).optional(), requiresToolCallId: flag });
+const bedrockCompat = z.strictObject({ supportsStrictMode: flag, supportsReasoningReplay: flag });
 const noCompat = z.strictObject({});
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -133,6 +136,8 @@ function checkedCompat(api: Api, baselines: readonly Model<Api>[], raw: unknown)
 			if (api === "openai-responses") return responsesCompat.parse(claims);
 			if (api === "anthropic-messages") return anthropicCompat.parse(claims);
 			if (api === "mistral-conversations") return mistralCompat.parse(claims);
+			if (api === "google-generative-ai" || api === "google-vertex") return googleCompat.parse(claims);
+			if (api === "bedrock-converse-stream") return bedrockCompat.parse(claims);
 			noCompat.parse(claims);
 			return undefined;
 	}
@@ -172,7 +177,7 @@ function checkedModels(provider: string, rows: readonly unknown[]): Model<Api>[]
 }
 
 type Catalog = Map<string, readonly Model<Api>[]>;
-interface State { snapshot: Catalog; refreshing?: Promise<ModelCatalogRefreshOutcome> }
+interface State { snapshot: Catalog; refreshing?: Promise<ModelCatalogRefreshOutcome>; autoRefresh?: ReturnType<typeof setInterval> }
 const STATE_KEY = Symbol.for("lh.remote-model-catalog");
 const catalogGlobal = globalThis as typeof globalThis & { [STATE_KEY]?: State };
 
@@ -191,7 +196,7 @@ function restoreSnapshot(): Catalog {
 	return new Map();
 }
 
-/** Local file only. Next's server startup restores without checking pi.dev. */
+/** Local file only: the saved models are usable before pi.dev answers. */
 export function initializeModelCatalog(): void {
 	if (catalogGlobal[STATE_KEY]) return;
 	const snapshot = restoreSnapshot();
@@ -220,10 +225,18 @@ async function refresh(state: State): Promise<ModelCatalogRefreshOutcome> {
 	const controller = new AbortController();
 	const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
 	try {
-		const shards = await Promise.all(configured.map(async ({ id }) => [id, await fetchShard(id, signal)] as const));
-		signal.throwIfAborted();
+		const shards = await Promise.allSettled(configured.map(({ id }) => fetchShard(id, signal)));
 		const snapshot: Catalog = new Map(state.snapshot);
-		for (const [provider, models] of shards) {
+		const failures: unknown[] = [];
+		for (const [index, shard] of shards.entries()) {
+			const provider = configured[index]!.id;
+			// One provider's bad or missing answer must not hold back the others.
+			if (shard.status === "rejected") {
+				console.warn(`[model-catalog] ${provider} was not refreshed:`, shard.reason);
+				failures.push(shard.reason);
+				continue;
+			}
+			const models = shard.value;
 			if (!models.length) continue;
 			// Keep previously imported IDs if a later feed omits them: saved
 			// slot, chat and background pins can still refer to them.
@@ -237,7 +250,10 @@ async function refresh(state: State): Promise<ModelCatalogRefreshOutcome> {
 		}
 		const encode = (value: Catalog) => JSON.stringify({ version: 1, providers: Object.fromEntries(value) });
 		const text = encode(snapshot);
-		if (text === encode(state.snapshot)) return "unchanged";
+		if (text === encode(state.snapshot)) {
+			if (failures.length) throw new Error("Model catalog refresh failed", { cause: failures[0] });
+			return "unchanged";
+		}
 		if (Buffer.byteLength(text) > MAX_SNAPSHOT_BYTES) throw new Error("Model catalog exceeds the snapshot limit");
 		fs.mkdirSync(PATHS.data, { recursive: true });
 		writeFileAtomicSync(FILE, text);
@@ -247,9 +263,24 @@ async function refresh(state: State): Promise<ModelCatalogRefreshOutcome> {
 	} finally { controller.abort(); }
 }
 
-/** Called exclusively by the manual POST. Concurrent clicks share one fetch. */
+/** The manual POST and the automatic refresh. Concurrent calls share one fetch. */
 export function refreshModelCatalog(): Promise<ModelCatalogRefreshOutcome> {
 	initializeModelCatalog();
 	const state = catalogGlobal[STATE_KEY]!;
 	return state.refreshing ??= refresh(state).finally(() => { state.refreshing = undefined; });
+}
+
+/** Refresh now and every 24 hours while the server runs (owner, 2026-12-22;
+ * before that, only the manual POST contacted pi.dev). In the background: a
+ * failure keeps the current list and the next run tries again. */
+export function startModelCatalogAutoRefresh(): void {
+	initializeModelCatalog();
+	const state = catalogGlobal[STATE_KEY]!;
+	if (state.autoRefresh) return;
+	// Each provider's failure is already logged by refresh().
+	const run = () => { refreshModelCatalog().catch((error: unknown) => console.warn("[model-catalog] Automatic refresh failed:", error instanceof Error ? error.message : error)); };
+	state.autoRefresh = setInterval(run, AUTO_REFRESH_MS);
+	// Never keep the process alive for a refresh.
+	state.autoRefresh.unref();
+	run();
 }

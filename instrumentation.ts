@@ -2,8 +2,8 @@
  * must not prevent access to existing learning data or teaching/practice. */
 export async function register() {
 	if (process.env.NEXT_RUNTIME === "nodejs") {
-		const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");
-		initializeModelCatalog();
+		const { startModelCatalogAutoRefresh } = await import("./src/server/remote-model-catalog.ts");
+		startModelCatalogAutoRefresh();
 		// Desktop app only: settled turns reach the Electron shell's taskbar
 		// highlight and system notifications.
 		const { initializeDesktopAttention } = await import("./src/server/desktop-attention.ts");

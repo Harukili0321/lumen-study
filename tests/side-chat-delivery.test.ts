@@ -109,7 +109,7 @@ describe("reasoning option × side-request composition", () => {
 		assert.equal(readSettings()!.compaction?.includeReasoning, includeReasoning, "omitted flag really remains absent in the persisted fixture");
 		try {
 			const f = fixture();
-			const spec = identity === "openrouter" ? { provider: "openrouter", id: "z-ai/glm-5.3-flash" } : { provider: "openai", id: "gpt-5" };
+			const spec = identity === "openrouter" ? { provider: "openrouter", id: "z-ai/glm-5.3-flash" } : { provider: "openai", id: "gpt-5.1" };
 			const requestModel = piModels().getModel(spec.provider, spec.id)!;
 			assert.ok(requestModel);
 			if (identity !== "openrouter") assert.equal(requestModel.api, "openai-responses");

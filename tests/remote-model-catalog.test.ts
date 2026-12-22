@@ -152,7 +152,7 @@ test("manual catalog refresh extends picker and engine, keeps routes and survive
 	assert.equal(startupModels(scratch)[0]?.name, row.name);
 });
 
-test("wire behavior survives validated refresh and offline restore; mixed shard failure is atomic", async (t) => {
+test("wire behavior survives validated refresh and offline restore; one shard's failure leaves the others refreshed", async (t) => {
 	delete process.env.OPENAI_API_KEY;
 	process.env.BASETEN_API_KEY = "synthetic-baseten-key";
 	process.env.XAI_API_KEY = "synthetic-xai-key";
@@ -169,23 +169,23 @@ test("wire behavior survives validated refresh and offline restore; mixed shard 
 	});
 	assert.equal(await refreshModelCatalog(), "updated");
 	assert.deepEqual(requests.sort(), ["baseten", "xai"]);
-	const good = fs.readFileSync(snapshot, "utf-8");
 	const live = [baseten, xai].map(({ provider, id }) => piModels().getModel(provider, id));
 	const [, restoredBaseten, restoredXai] = startupModels(scratch);
 	assert.deepEqual(restoredBaseten.compat, baseten.compat);
 	assert.deepEqual(restoredXai.compat, xai.compat);
 	assert.deepEqual(restoredXai.inputLimits, xai.inputLimits);
 
-	// A legitimate new xAI row must not become selectable if another keyed
-	// shard contains an eligible row requiring an unknown Baseten template.
+	// A shard with an eligible row requiring an unknown Baseten template is
+	// refused whole; the other keyed shard's legitimate new row still lands.
 	shards.set("baseten", [{ ...baseten, id: "test-unreviewed-template", compat: { ...baseten.compat, chatTemplateArgs: { unreviewed: true } } }]);
 	shards.set("xai", [{ ...xai, id: "test-xai-pending" }]);
 	requests.length = 0;
-	await assert.rejects(refreshModelCatalog(), /Unsupported pi.dev model template/);
+	assert.equal(await refreshModelCatalog(), "updated");
 	assert.deepEqual(requests.sort(), ["baseten", "xai"]);
-	assert.equal(fs.readFileSync(snapshot, "utf-8"), good);
+	assert.ok(!fs.readFileSync(snapshot, "utf-8").includes("test-unreviewed-template"));
+	assert.equal(piModels().getModel("baseten", "test-unreviewed-template"), undefined);
 	assert.deepEqual([baseten, xai].map(({ provider, id }) => piModels().getModel(provider, id)), live);
-	assert.equal(piModels().getModel("xai", "test-xai-pending"), undefined);
+	assert.ok(piModels().getModel("xai", "test-xai-pending"));
 
 	for (const { provider, id, baseUrl } of [baseten, xai]) {
 		const engine = piEngineForSpec({ provider, id, thinkingLevel: "high" }, true, undefined, () => "long");

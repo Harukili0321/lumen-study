@@ -33,7 +33,7 @@ test("known zero, mixed priced/unknown, and subscription (API-rate) headline sem
 	assert.equal(mixed.unpricedRuns, 1);
 	assert.ok(mixed.totalDollars > 0);
 	assert.match(headline([priced, historical]), new RegExp(`>\\$${mixed.totalDollars.toFixed(2).replace(".", "\\.")}<\\/button>`));
-	const plan = run([usage({ cacheWrite1hTokens: 0 })], "chatgpt:gpt-5");
+	const plan = run([usage({ cacheWrite1hTokens: 0 })], "chatgpt:gpt-5.1");
 	const planDollars = summary([plan]).totalDollars;
 	assert.ok(planDollars > 0, "a plan run is priced at the API twin's rates");
 	assert.match(headline([plan, zero]), new RegExp(`>\\$${planDollars.toFixed(2).replace(".", "\\.")}<\\/button>`));

@@ -25,7 +25,7 @@ const desktopMarker = process.env.LH_DESKTOP_SERVER, desktopSecret = process.env
 // No OpenAI key: with one, the billing choice (default: API key) would serve
 // OpenAI models instead of the ChatGPT plan under test (core/billing.ts).
 const openAIKey = process.env.OPENAI_API_KEY;
-const model = piModels().getModel("openai", "gpt-5") as Model<"openai-responses">;
+const model = piModels().getModel("openai", "gpt-5.1") as Model<"openai-responses">;
 let epoch = 1, revision = 1, background = true;
 let cut: "lease" | "payload" | "full" | "afterFetch" | "none" = "none";
 let leases: boolean[] = [], fetches = 0, toolFirst = false;

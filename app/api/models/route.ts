@@ -14,7 +14,8 @@ export async function GET() {
 	return Response.json(modelCatalog(), { headers });
 }
 
-/** Only this explicit action may contact pi.dev. The API Proxy guards it. */
+/** Refresh from pi.dev now; the server also does so by itself at startup and
+ * every 24 hours. The API Proxy guards this action. */
 export async function POST() {
 	let outcome;
 	try { outcome = await refreshModelCatalog(); }
