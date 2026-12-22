@@ -50,7 +50,7 @@ export function openAIUltrafast(provider: string, id: string): boolean {
 }
 
 /** Whether a model accepts the app's fast-mode toggle on the route serving
- *  it: the Anthropic API models above, Claude Code's Opus 5.x / 4.8
+ *  it: the Anthropic API models above, Claude Code's Opus 5.5 / 5
  *  (`--fast-mode on`), or any OpenAI model. Subscription opt-in is separate. */
 export function fastModeSupported(provider: string, id: string): boolean {
 	return anthropicFastMode(provider, id) || claudeCodeFastMode(provider, id) || openAIFastMode(provider, id);

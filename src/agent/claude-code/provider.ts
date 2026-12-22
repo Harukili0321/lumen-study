@@ -26,7 +26,8 @@ export function claudeCodeModelFrom(source: Model<Api>): Model<Api> {
 }
 
 /** The same exact models as the Anthropic API route, so every Anthropic
- *  model has a Claude Code twin under its own id. */
+ *  model has a Claude Code twin under its own id. Bundled models only;
+ *  agent/models.ts adds the twins of refreshed ones. */
 export const CLAUDE_CODE_MODELS: readonly Model<Api>[] = getBuiltinModels(CLAUDE_CODE_ROUTED_PROVIDER).map(claudeCodeModelFrom);
 
 export function createClaudeCodeProvider(streamSimple: StreamFunction<Api, SimpleStreamOptions>): Provider {

@@ -3,10 +3,14 @@ export const CLAUDE_CODE_PROVIDER = "claude-code";
 /** The API provider whose models Claude Code serves under the same ids. */
 export const CLAUDE_CODE_ROUTED_PROVIDER = "anthropic";
 
-/** Claude Code honors `--fast-mode on` only for Opus (the CLI's own check:
- *  Opus 5.x and 4.8). */
+/** The Opus models `--fast-mode on` speeds up (Claude Code's fast mode page,
+ *  checked 2026-12-22). Opus 5.6 runs at standard speed with it on; Opus 4.8's
+ *  fast mode was removed on 2026-11-30. A list, not a pattern: a newly
+ *  refreshed model must not be offered a speed it may not have. */
+const CLAUDE_CODE_FAST_MODE_MODELS: readonly string[] = ["claude-opus-5-5", "claude-opus-5"];
+
 export function claudeCodeFastMode(provider: string, id: string): boolean {
-	return provider === CLAUDE_CODE_PROVIDER && /^claude-opus-(5(-\d+)?|4-8)$/.test(id);
+	return provider === CLAUDE_CODE_PROVIDER && CLAUDE_CODE_FAST_MODE_MODELS.includes(id);
 }
 
 /** The CLI aliases this app used to store, mapped to the exact model each

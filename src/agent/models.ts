@@ -18,13 +18,13 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRole } from "../../config.ts";
 import { DEFAULT_THINKING_ORDER } from "../core/settings.ts";
 import { anthropicFastMode, effectiveFastSpeed, openAIFastMode, openAIServiceTier, type FastModePick, type FastSpeed } from "../core/fast-mode.ts";
-import { claudeCodeFastMode } from "../core/contracts/claude-code.ts";
+import { CLAUDE_CODE_ROUTED_PROVIDER, claudeCodeFastMode } from "../core/contracts/claude-code.ts";
 import packageMetadata from "../../package.json" with { type: "json" };
 import { capturePreparedBackgroundPayload } from "./background-capture.ts";
 import { chatGPTModel } from "./chatgpt-bridge.ts";
 import { chatGPTStream } from "./chatgpt-stream.ts";
 import type { ChatGPTDispatchLifecycle } from "./chatgpt-request-cycle.ts";
-import { createClaudeCodeProvider } from "./claude-code/provider.ts";
+import { claudeCodeModelFrom, createClaudeCodeProvider } from "./claude-code/provider.ts";
 import { streamClaudeCode } from "./claude-code/stream.ts";
 import { createAntigravityProvider } from "./antigravity/provider.ts";
 import { streamAntigravity } from "./antigravity/stream.ts";
@@ -70,19 +70,29 @@ export function setModelCatalogOverlay(models: ReadonlyMap<string, readonly Mode
 	catalogGlobal[CATALOG_KEY] = models;
 }
 
-function withCatalogOverlay(provider: Provider): Provider {
+function withCatalogOverlay(provider: Provider, overlay = () => catalogGlobal[CATALOG_KEY]?.get(provider.id)): Provider {
 	return {
 		...provider,
 		getModels: () => {
-			const extra = catalogGlobal[CATALOG_KEY]?.get(provider.id);
+			const extra = overlay();
 			return extra?.length ? [...provider.getModels(), ...extra] : provider.getModels();
 		},
 		getAllModels: () => {
 			const base = provider.getAllModels?.() ?? provider.getModels();
-			const extra = catalogGlobal[CATALOG_KEY]?.get(provider.id);
+			const extra = overlay();
 			return extra?.length ? [...base, ...extra] : base;
 		},
 	};
+}
+
+/** Claude Code serves the refreshed Anthropic models too, under the same ids.
+ *  Converted once per published overlay, so a model keeps its identity. */
+let claudeCodeOverlay: { source: readonly Model<Api>[]; models: readonly Model<Api>[] } | undefined;
+function claudeCodeOverlayModels(): readonly Model<Api>[] | undefined {
+	const source = catalogGlobal[CATALOG_KEY]?.get(CLAUDE_CODE_ROUTED_PROVIDER);
+	if (!source) return undefined;
+	if (claudeCodeOverlay?.source !== source) claudeCodeOverlay = { source, models: source.map(claudeCodeModelFrom) };
+	return claudeCodeOverlay.models;
 }
 
 let collection: ReturnType<typeof createModels> | undefined;
@@ -123,7 +133,7 @@ export function piModels() {
 				? { ...provider, ...lazyApi(() => import("@earendil-works/pi-ai/api/bedrock-converse-stream")) }
 				: provider));
 		}
-		collection.setProvider(createClaudeCodeProvider(streamClaudeCode));
+		collection.setProvider(withCatalogOverlay(createClaudeCodeProvider(streamClaudeCode), claudeCodeOverlayModels));
 		collection.setProvider(createAntigravityProvider(streamAntigravity));
 	}
 	providerSource?.sync(collection);

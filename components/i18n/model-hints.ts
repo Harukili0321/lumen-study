@@ -32,7 +32,7 @@ const en = {
 	pickModelFirst: "Pick a model first.",
 	fastPriced: (input: number, output: number) => `Up to 2.5× faster output at $${input} / $${output} per million tokens. Switching resets the prompt cache.`,
 	fastSupported: "Faster output from Claude Opus. May use usage credits.",
-	fastClaudeCodeOnly: "Fast mode through Claude Code is available on Claude Opus 5.x and 4.8 only.",
+	fastClaudeCodeOnly: "Fast mode through Claude Code is available on Claude Opus 5.5 and Opus 5 only.",
 	fastOnly: "Fast mode is available on Claude Opus 5.5, Fable 5.2 and OpenAI models only.",
 	fastBlocked: "Fast mode is off on subscriptions by default. Turn it on in Settings › AI providers.",
 	/** OpenAI's tiers: `fast` and `ultrafast.now` are multiples of the
@@ -69,7 +69,7 @@ const zh: ModelHintStrings = {
 	pickModelFirst: "请先选择模型。",
 	fastPriced: (input, output) => `输出速度最高提升 2.5 倍，价格为每百万 token $${input} / $${output}。切换会重置提示缓存。`,
 	fastSupported: "Claude Opus 输出更快，可能会消耗用量额度。",
-	fastClaudeCodeOnly: "通过 Claude Code 使用时，快速模式仅支持 Claude Opus 5.x 和 4.8。",
+	fastClaudeCodeOnly: "通过 Claude Code 使用时，快速模式仅支持 Claude Opus 5.5 和 Opus 5。",
 	fastOnly: "快速模式仅支持 Claude Opus 5.5、Fable 5.2 和 OpenAI 模型。",
 	fastBlocked: "订阅默认不开快速模式，可在 设置 → AI 服务 里打开。",
 	fastOpenAI: (fast, ultrafast, chatgptPlan) =>

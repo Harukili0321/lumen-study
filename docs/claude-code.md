@@ -35,7 +35,7 @@ Each Claude model appears **once** in the model menus, by name (e.g. **Claude Op
 - **No Anthropic API key, Claude Code enabled and installed:** Claude Code serves the same model (`--model claude-opus-5-5`) through your own Claude sign-in; menus show the same API prices.
 - Neither: the model is unavailable, as before.
 
-So deleting or adding the API key changes the route, never a session's, slot's, or shortlist's model. The route shows in the quick menu's hover hint. Claude Code offers the same exact models as the API route, from Lumen Study's bundled Anthropic catalog; a model your plan does not include fails with the CLI's own error. Fast mode through Claude Code follows the CLI's rule (Claude Opus 5.x and 4.8). A key that is set but refused (for example a disabled organization) does not switch routes.
+So deleting or adding the API key changes the route, never a session's, slot's, or shortlist's model. The route shows in the quick menu's hover hint. Claude Code offers the same exact models as the API route, from Lumen Study's bundled Anthropic catalog plus newer models from its model list refresh (at startup, every 24 hours, and on demand in Settings); a model your plan does not include fails with the CLI's own error. Fast mode through Claude Code is offered on Claude Opus 5.5 and Opus 5; Opus 5.6 runs at standard speed there. A key that is set but refused (for example a disabled organization) does not switch routes.
 
 Selections saved by older builds under the CLI aliases (`claude-code/opus`, `sonnet`, `haiku`, `fable`) read as `anthropic/claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, and `claude-fable-5-2`.
 

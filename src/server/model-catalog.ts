@@ -286,8 +286,7 @@ export function modelCatalog(): ModelCatalogResponse {
 		.getProviders()
 		.filter((p) => keyed.has(p.id) && p.id !== CLAUDE_CODE_PROVIDER)
 		.flatMap((p) => routesThroughClaudeCode(p.id)
-			// Only models Claude Code has a same-id twin for (catalog overlays may add newer ones).
-			? piModels().getModels(p.id).filter((m) => piModels().getModel(CLAUDE_CODE_PROVIDER, m.id)).map(toRoutedModelDto)
+			? piModels().getModels(p.id).map(toRoutedModelDto)
 			// Only the models the ChatGPT account offers.
 			: routesThroughChatGPT(p.id) ? chatGPTModels().map(toChatGPTRoutedModelDto)
 			: piModels().getModels(p.id).map(toModelDto))
