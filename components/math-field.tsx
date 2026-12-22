@@ -69,6 +69,29 @@ function focusNow(mf: MathfieldElement) {
 	else mf.focus();
 }
 
+/** Keep MathLive's keyboard sink at the caret while an input method composes.
+ *  On compositionstart MathLive moves the sink (`position: fixed`) to the
+ *  caret's window coordinates one frame later. Under an ancestor with a
+ *  transform (the dock's `translate`) those coordinates count from that
+ *  ancestor, so the sink landed below the window: the browser scrolled the
+ *  whole session up to reveal it, and the candidate list opened far from the
+ *  box. The old position is dropped first, so only a fresh one is corrected. */
+function keepSinkAtCaret(mf: MathfieldElement) {
+	const sink = mf.shadowRoot?.querySelector<HTMLElement>(".ML__keyboard-sink");
+	if (!sink) return;
+	sink.style.left = "";
+	sink.style.top = "";
+	// Queued after MathLive's own frame callback: same frame, before paint.
+	requestAnimationFrame(() => {
+		const left = Number.parseFloat(sink.style.left);
+		const top = Number.parseFloat(sink.style.top);
+		if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+		const box = sink.getBoundingClientRect();
+		sink.style.left = `${left - (box.left - left)}px`;
+		sink.style.top = `${top - (box.top - top)}px`;
+	});
+}
+
 export interface MathFieldHandle {
 	focus: () => void;
 	/** Focus and select everything (Tab into a box). */
@@ -127,6 +150,7 @@ export const MathField = forwardRef<MathFieldHandle, {
 			mf.value = latest.current.value;
 			known.current = latest.current.value;
 			for (const type of ["input", "change", "selection-change", "keyup", "focusout"]) mf.addEventListener(type, sync);
+			mf.addEventListener("compositionstart", () => keepSinkAtCaret(mf));
 			// No menu (its button is hidden by CSS; this also drops the
 			// right-click menu). Only settable once the field is mounted.
 			mf.addEventListener("mount", () => { mf.menuItems = []; }, { once: true });
