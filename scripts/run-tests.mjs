@@ -11,10 +11,14 @@
  *   npm test -- --test-name-pattern=foo
  *                                    options go to the runner; with no file
  *                                    named, the whole suite still runs
+ *
+ * Every test file starts with tests/helpers/dom-assert-report.ts loaded, so a
+ * failed check on a DOM node shows a piece of its HTML, not its whole page.
  */
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const root = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -25,7 +29,10 @@ const files = namesFiles ? [] : readdirSync(path.join(root, "tests"))
 	.map(name => path.posix.join("tests", name));
 
 const tsx = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
-const result = spawnSync(process.execPath, [tsx, "--test", ...args, ...files], {
+// Joined with "=": tsx looks for its own flags (--test, --no-cache) only up to
+// the first argument that is not a flag, which a separate URL would be.
+const preload = `--import=${pathToFileURL(path.join(root, "tests", "helpers", "dom-assert-report.ts")).href}`;
+const result = spawnSync(process.execPath, [tsx, "--test", preload, ...args, ...files], {
 	cwd: root,
 	stdio: "inherit",
 	env: { ...process.env, NODE_ENV: "test" },

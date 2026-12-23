@@ -117,6 +117,8 @@ npm run lint           # ESLint, including import restrictions
 npm run build          # Next production build
 ```
 
+`npm test` loads [`tests/helpers/dom-assert-report.ts`](../tests/helpers/dom-assert-report.ts) before every test file, so a failed `assert.equal(node, null)` shows the DOM node as a short piece of its HTML. A bare `npx tsx --test` does not load it: Node then writes out the node's whole page and can take several GB before it reports anything.
+
 The suite requires no paid models or real sign-in. Some tests use temporary files, native processes, or local fake endpoints: deterministic does not mean every test is pure or cannot bind a loopback port. Inspect focused-suite setup before running beside a live app.
 
 [Golden fixtures](../tests/fixtures/golden-data/README.md) exercise saved records through production paths. Keep compatibility expectations with intentional format changes; do not hand-edit fixture content to make tests pass. [Standalone skill-reader tests](../tests/skills/README.md) run separately with Python and no app runtime.
