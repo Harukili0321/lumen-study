@@ -1,7 +1,7 @@
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { Quote } from "lucide-react";
@@ -77,8 +77,10 @@ describe("SelectionToolbar — the capture prop", () => {
 		const actions = [action({ id: "hint", label: "Hint", onSelect: (c) => { chosen.push(c); return true; } })];
 		const root = createRoot(dom.document.getElementById("root")!);
 		await act(async () => { root.render(useCustom ? <SelectionToolbar viewport={viewport} actions={actions} capture={capture} /> : <SelectionToolbar viewport={viewport} actions={actions} />); });
-		const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-		await selection.show(settle);
+		// The toolbar reads the selection one timer and one frame after selectionchange. Run both by
+		// hand: a wait in real time can end before the frame when the machine stalls.
+		mock.timers.enable({ apis: ["setTimeout"] });
+		try { await selection.show(() => act(async () => { mock.timers.tick(10); })); } finally { mock.timers.reset(); }
 		return {
 			document: dom.document, reads, chosen, viewport,
 			click: (element: Element) => act(async () => { element.dispatchEvent(new dom.window.Event("click", { bubbles: true })); }),
@@ -101,7 +103,7 @@ describe("SelectionToolbar — the capture prop", () => {
 		} finally { await custom.close(); }
 		const standard = await mountToolbar(false);
 		try {
-			assert.equal(standard.document.querySelector("[data-testid='selection-toolbar']"), null, "the default reads tutor messages only (none here)");
+			assert.ok(!standard.document.querySelector("[data-testid='selection-toolbar']"), "the default reads tutor messages only (none here)");
 		} finally { await standard.close(); }
 	});
 });
